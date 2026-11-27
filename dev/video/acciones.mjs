@@ -523,10 +523,12 @@ export const pagina = {
 // horarios verdaderos y no datos de prueba.
 const REAL = 'https://amelianailspa.com';
 export const reel = {
+  // La grabación ya arranca en la página de reservas: se mueve desde el primer segundo (sin pausas al inicio).
   async hola({ page, hasta }) {
-    await page.goto(REAL + '/reservar/', { waitUntil: 'networkidle' });
-    await hasta(0.35);
-    await bajar(page, 380, 1800);
+    await tocar(page, '.chip[data-cat="Uñas"]', { centrar: false, espera: 450 });
+    await bajar(page, 260, 800);
+    await hasta(0.85);
+    await bajar(page, -260, 500);
   },
   async agendar({ page, hasta }) {
     await tocar(page, page.locator('.servicio:has-text("Semipermanente") .servicio-marca').first(), { espera: 600 });
@@ -540,11 +542,14 @@ export const reel = {
   },
   async combos({ page, hasta }) {
     await page.goto(REAL + '/reservar/', { waitUntil: 'networkidle' });
-    await bajar(page, 500, 1600);
-    await hasta(0.4);
-    await bajar(page, 700, 2400);
-    await hasta(0.8);
-    await bajar(page, -400, 1000);
+    await tocar(page, '.chip[data-cat="Uñas"]', { centrar: false, espera: 300 });
+    await bajar(page, 600, 1700);
+    await hasta(0.45);
+    await arriba(page, 500);
+    await tocar(page, '.chip[data-cat="Pestañas & Cejas"]', { centrar: false, espera: 300 });
+    await bajar(page, 350, 1200);
+    await hasta(0.9);
+    await arriba(page, 400);
   },
   async instalar({ page, hasta }) {
     await arriba(page, 400);

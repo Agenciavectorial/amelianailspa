@@ -160,7 +160,8 @@ async function cuadrosCortinilla(navegador, g, html, dir, segundos) {
   await p.evaluate(() => document.getAnimations().forEach((a) => a.pause()));
   const n = Math.round(segundos * FPS);
   for (let i = 0; i < n; i++) {
-    await p.evaluate((t) => document.getAnimations().forEach((a) => { a.currentTime = t; }), (i / FPS) * 1000);
+    // Cortinillas cortas (reel): la animación se acelera para que termine completa dentro del tiempo.
+    await p.evaluate((t) => document.getAnimations().forEach((a) => { a.currentTime = t; }), (i / FPS) * 1000 * Math.max(1, 2.3 / segundos));
     await p.screenshot({ path: path.join(dir, `${String(i).padStart(4, '0')}.png`) });
   }
   await p.close();
@@ -211,7 +212,7 @@ export async function armar(video, { chica, horizontal = false, borrador = false
     cursor = finEscena;
   }
   if (cursor < t.total) capas.push({ ...capas[capas.length - 1], ini: cursor, fin: t.total });
-  const DUR_INI = 3.4, DUR_FIN = 3.2;
+  const DUR_INI = guion.durInicio ?? 3.4, DUR_FIN = guion.durFin ?? 3.2;
   await cuadrosCortinilla(navegador, g, htmlCortinilla(g, horizontal, { tipo: 'inicio', titulo, subtitulo, para, foto }), path.join(tmp, 'inicio'), DUR_INI);
   await cuadrosCortinilla(navegador, g, htmlCortinilla(g, horizontal, { tipo: 'cierre' }), path.join(tmp, 'cierre'), DUR_FIN);
   await navegador.close();

@@ -72,7 +72,7 @@ export async function grabar(video, { chica, rapido = false, solo = null } = {})
     });
     const ayuda = { base, baseAntes: srvAntes?.base, baseNuevo: srvNuevo?.base, page, ctx, chica, video };
     if (escenas[0].preparar) await escenas[0].preparar(ayuda);
-    await page.goto(base + '/panel/', { waitUntil: 'networkidle' }).catch(() => {});
+    await page.goto(guion.inicio || base + '/panel/', { waitUntil: 'networkidle' }).catch(() => {});
     await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 88, everyNthFrame: 1 });
     const t0 = Date.now() / 1000;
     const tiempos = [];

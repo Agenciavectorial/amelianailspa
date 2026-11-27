@@ -14,7 +14,11 @@ const escenas = [
 
 export default {
   id: 'reel',
-  pausa: 0.7,
+  pausa: 0.3,
+  // Reel: portada corta y arranque inmediato (la gente decide en el primer segundo si se queda).
+  inicio: 'https://amelianailspa.com/reservar/',
+  durInicio: 1.4,
+  durFin: 2.4,
   titulo: 'Ya tenemos nuestra app',
   subtitulo: 'Agenda tu cita en un minuto',
   para: 'Amelia Nail Spa',
