@@ -115,7 +115,8 @@ export async function leerSesion(request, db) {
   if (!fila) return null;
   // Marca el uso cada 10 min (la sesión vence tras 14 días sin abrir el panel).
   if (Date.now() - fila.ultimo_uso > MARCAR_USO_CADA) {
-    await db.prepare('UPDATE sesiones SET ultimo_uso = ? WHERE token_hash = ?').bind(Date.now(), hash).run();
+    // Si la base no acepta escrituras en ese momento (p. ej. límite diario de Cloudflare), igual se deja entrar.
+    try { await db.prepare('UPDATE sesiones SET ultimo_uso = ? WHERE token_hash = ?').bind(Date.now(), hash).run(); } catch (e) { console.error('marcar uso de sesión', e?.message || e); }
   }
   let permisos = {};
   try { permisos = JSON.parse(fila.permisos || '{}'); } catch { /* vacío */ }

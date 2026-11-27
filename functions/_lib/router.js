@@ -48,6 +48,9 @@ export function crearRouter() {
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message, ...e.extra }, e.status);
       console.error('Error API', url.pathname, e?.stack || e);
+      if (/row write limit|rows? written|exceeded/i.test(String(e?.message || ''))) {
+        return json({ error: 'Por ahora no se pueden guardar cambios (límite diario del servidor). Puedes ver la agenda; vuelve a intentar más tarde.' }, 503);
+      }
       return json({ error: 'Ocurrió un error inesperado. Intenta de nuevo.' }, 500);
     }
   };
