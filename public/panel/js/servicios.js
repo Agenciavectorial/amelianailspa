@@ -1,7 +1,7 @@
 // Servicios (solo Erika): catálogo con foto, precio, duración, quién lo hace y visibilidad.
-import { api, html, crudo, pintar, $, $$, toast, ocupado, confirmar, abrirHoja, cerrarHoja, duracion, dinero, ICONOS, foto, SITIO } from '/app-citas/js/util.js?v=ebff92790b';
-import { S, recargar, categorias, conAgenda } from './estado.js?v=ebff92790b';
-import { editorGaleria, elegirMedio, agregarAGaleria, campoFoto, conectarCampoFoto } from './galeria.js?v=ebff92790b';
+import { api, html, crudo, pintar, $, $$, toast, ocupado, confirmar, abrirHoja, cerrarHoja, duracion, dinero, ICONOS, foto, SITIO } from '/app-citas/js/util.js?v=2b5c668f6a';
+import { S, recargar, categorias, conAgenda } from './estado.js?v=2b5c668f6a';
+import { editorGaleria, elegirMedio, agregarAGaleria, campoFoto, conectarCampoFoto } from './galeria.js?v=2b5c668f6a';
 
 /** Enlace directo que abre la reserva con ese servicio o combo ya elegido. */
 export const enlaceServicio = (sv) => `${SITIO}/reservar/?servicio=${encodeURIComponent(sv.slug)}`;

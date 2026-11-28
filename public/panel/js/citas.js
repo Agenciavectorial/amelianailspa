@@ -2,9 +2,9 @@
 import {
   api, html, crudo, pintar, $, $$, toast, ocupado, confirmar, abrirHoja, cerrarHoja, hora, hhmm, aMin, duracion, dinero,
   fechaLarga, celularBonito, inicial, ICONOS, sumarDias,
-} from '/app-citas/js/util.js?v=ebff92790b';
-import { S, esDuena, puede, colab, conAgenda, categorias, aplicarEstilos } from './estado.js?v=ebff92790b';
-import { botonesCita, datosCita, textoPlantilla, enviar } from './mensajes.js?v=ebff92790b';
+} from '/app-citas/js/util.js?v=2b5c668f6a';
+import { S, esDuena, puede, colab, conAgenda, categorias, aplicarEstilos } from './estado.js?v=2b5c668f6a';
+import { botonesCita, datosCita, textoPlantilla, enviar } from './mensajes.js?v=2b5c668f6a';
 
 export const METODOS = [['efectivo', 'Efectivo'], ['nequi', 'Nequi'], ['daviplata', 'Daviplata'], ['tarjeta', 'Tarjeta'], ['transferencia', 'Transferencia'], ['otro', 'Otro']];
 
@@ -48,6 +48,7 @@ export async function verCita(id, alCambiar) {
         <div class="dc-fila"><span>Código</span><code>${c.codigo}</code></div>
         <div class="dc-fila"><span>Origen</span><span>${ORIGEN[c.origen] || c.origen}</span></div>
       </div>
+      ${editable && c.estado !== 'cancelada' ? html`<button class="btn sec bloque" data-accion="servicios">${crudo(ICONOS.mas)} Cambiar o agregar servicios</button>` : ''}
       ${pagos.length ? html`<div class="tarjeta dc-datos pagos-cita">${pagos.map((p) => html`<div class="dc-fila"><span>Cobrado · ${(METODOS.find((m) => m[0] === p.metodo) || [, p.metodo])[1]}</span><strong>${dinero(p.monto)}${p.propina ? html` <small class="muted">+ ${dinero(p.propina)} propina</small>` : ''}</strong></div>`)}</div>` : ''}
       ${editable && c.estado !== 'cancelada' ? html`<button class="btn ${pagos.length ? 'sec' : ''} bloque" data-accion="cobrar">${pagos.length ? 'Registrar otro pago' : `Cobrar${c.precio_total != null ? ' ' + dinero(Math.max(0, c.precio_total - pagado)) : ''}`}</button>` : ''}
       ${editable && esDuena() ? botonesCita(c) : ''}
@@ -62,7 +63,8 @@ export async function verCita(id, alCambiar) {
             <div class="dos-col">
               <button class="btn sec" data-accion="mover">Mover</button>
               <button class="btn ghost" data-accion="cancelar">Cancelar cita</button>
-            </div>`}
+            </div>
+            ${esDuena() ? html`<button class="btn ghost bloque" data-accion="clienta">Cambiar la clienta de esta cita</button>` : ''}`}
         </div>` : ''}
       ${c.registro?.length ? html`<details class="registro"><summary>Historial de cambios</summary>
         <ul>${c.registro.map((r) => html`<li><strong>${r.accion}</strong> · ${r.quien}<br><span class="muted small">${r.fecha} UTC ${r.detalle ? '· ' + r.detalle : ''}</span></li>`)}</ul></details>` : ''}
@@ -82,6 +84,8 @@ export async function verCita(id, alCambiar) {
     const a = b.dataset.accion;
     if (a === 'mover') return moverCita(c, alCambiar);
     if (a === 'cobrar') return cobrar(c, pagado, alCambiar);
+    if (a === 'servicios') return editarServicios(c, pagado, alCambiar);
+    if (a === 'clienta') return cambiarClienta(c, alCambiar);
     if (a === 'cancelar' && !(await confirmar('¿Cancelar esta cita?', `${c.clienta_nombre} · ${fechaLarga(c.fecha)} ${hora(c.inicio)}. El turno quedará libre.`, { si: 'Cancelar cita', peligro: true }))) return verCita(c.id, alCambiar);
     const datos = a === 'cancelar' ? { accion: 'cancelar' }
       : a === 'reactivar' ? { accion: 'estado', estado: 'confirmada' }
@@ -95,6 +99,143 @@ export async function verCita(id, alCambiar) {
       } catch (x) { toast(x.message, 'error'); }
     });
   };
+}
+
+// ---------- cambiar o agregar servicios (también adicionales en el momento) ----------
+// Erika cambia precios y duraciones; las chicas agregan o quitan servicios del catálogo y adicionales con su valor.
+export function editarServicios(c, pagado = 0, alCambiar) {
+  const lineas = c.servicios.map((s) => ({ servicio_id: s.servicio_id, nombre: s.nombre, precio: s.precio, duracion: s.duracion }));
+  const co = colab(c.colaboradora_id);
+  const propios = new Set(co?.servicios || []);
+  // Primero los servicios que hace la profesional de la cita; Erika ve todo el catálogo.
+  const catalogo = S.servicios.filter((s) => esDuena() || s.visible || propios.has(s.id));
+  const h = abrirHoja(html`
+    <div class="cabeza-hoja"><div><p class="muted small">${c.clienta_nombre} · ${hora(c.inicio)}</p><h2>Servicios de la cita</h2></div><button class="icono-btn" data-cerrar aria-label="Cerrar">${crudo(ICONOS.cerrar)}</button></div>
+    <p class="muted small">Si la clienta cambió de idea o pide algo más, ajústalo aquí. ${esDuena() ? 'Puedes cambiar el precio de cada servicio (descuentos, precio especial).' : 'Los precios del catálogo los cambia Erika.'}</p>
+    <div class="lineas-cita" id="lineasCita"></div>
+    <div class="total-edicion"><span id="infoTiempo" class="muted small"></span><strong id="totalEdicion"></strong></div>
+    <details class="espacio-arriba" open><summary><strong>Agregar un servicio</strong></summary>
+      ${categorias().map((cat) => {
+    const l = catalogo.filter((s) => s.categoria === cat);
+    return l.length ? html`<p class="cat-mini">${cat}</p><div class="chips-serv">${l.map((s) => html`<button type="button" class="chip" data-agregar="${s.id}">${s.nombre} <small>${s.precio != null ? dinero(s.precio) : duracion(s.duracion)}</small></button>`)}</div>` : '';
+  })}
+    </details>
+    <details class="espacio-arriba"><summary><strong>Agregar otro adicional</strong> <span class="muted small">(algo que no está en el catálogo)</span></summary>
+      <form class="adicional-form espacio-arriba" id="formAdicional">
+        <label class="campo"><span>Qué se agregó</span><input name="nombre" maxlength="80" placeholder="Ej. Diseño en 2 uñas" required></label>
+        <label class="campo"><span>Valor</span><input name="precio" type="number" inputmode="numeric" min="0" step="1000" required></label>
+        <label class="campo"><span>Minutos</span><input name="duracion" type="number" inputmode="numeric" min="0" step="5" value="0"></label>
+        <button class="btn sec">Agregar</button>
+      </form>
+    </details>
+    <label class="interruptor espacio-arriba"><input type="checkbox" id="ajustarHora" checked> Ajustar la hora de salida según la duración</label>
+    <p class="aviso error" id="errServ" hidden></p>
+    <button class="btn bloque espacio-arriba" id="guardarServ">Guardar servicios</button>`, { historial: true });
+  const caja = $('#lineasCita', h);
+  function pintarLineas() {
+    pintar(caja, html`${lineas.map((l, i) => html`<div class="linea-cita">
+      <span><strong>${l.nombre}</strong><small>${l.duracion ? duracion(l.duracion) : 'sin tiempo extra'}${l.servicio_id ? '' : ' · adicional'}</small></span>
+      ${esDuena() ? html`<input class="input" type="number" inputmode="numeric" min="0" step="1000" data-precio="${i}" value="${l.precio ?? ''}" placeholder="Precio" aria-label="Precio de ${l.nombre}">`
+    : html`<span class="lc-precio">${dinero(l.precio)}</span>`}
+      <button type="button" class="icono-btn chico" data-quitar="${i}" aria-label="Quitar ${l.nombre}" ${lineas.length < 2 ? crudo('disabled') : ''}>${crudo(ICONOS.cerrar)}</button>
+    </div>`)}`);
+    totales();
+  }
+  function totales() {
+    const tiempo = lineas.reduce((a, l) => a + (l.duracion || 0), 0);
+    const conPrecio = lineas.every((l) => l.precio != null && l.precio !== '');
+    $('#totalEdicion', h).textContent = conPrecio ? dinero(lineas.reduce((a, l) => a + Number(l.precio), 0)) : 'Precio a consultar';
+    const fin = $('#ajustarHora', h).checked && tiempo ? c.inicio + tiempo : c.fin;
+    $('#infoTiempo', h).textContent = `${duracion(tiempo || c.fin - c.inicio)} · sale ${hora(fin)}${fin !== c.fin ? ` (antes ${hora(c.fin)})` : ''}`;
+  }
+  caja.addEventListener('input', (e) => {
+    const i = e.target.dataset.precio;
+    if (i == null) return;
+    lineas[Number(i)].precio = e.target.value === '' ? null : Number(e.target.value);
+    totales();
+  });
+  caja.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-quitar]');
+    if (!b || lineas.length < 2) return;
+    lineas.splice(Number(b.dataset.quitar), 1);
+    pintarLineas();
+  });
+  h.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-agregar]');
+    if (!b) return;
+    const s = S.servicios.find((x) => x.id === Number(b.dataset.agregar));
+    lineas.push({ servicio_id: s.id, nombre: s.nombre, precio: s.precio, duracion: s.duracion });
+    pintarLineas();
+    toast(`${s.nombre} agregado`);
+  });
+  $('#ajustarHora', h).onchange = totales;
+  $('#formAdicional', h).onsubmit = (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const min = Number(f.duracion.value || 0);
+    if (min % 5) return toast('Los minutos van de 5 en 5.', 'error');
+    lineas.push({ servicio_id: null, nombre: f.nombre.value.trim(), precio: Number(f.precio.value), duracion: min });
+    f.reset();
+    pintarLineas();
+  };
+  pintarLineas();
+  $('#guardarServ', h).onclick = (e) => ocupado(e.currentTarget, async () => {
+    const err = $('#errServ', h);
+    err.hidden = true;
+    try {
+      const datos = {
+        accion: 'servicios', ajustar_hora: $('#ajustarHora', h).checked,
+        lineas: lineas.map((l) => (l.servicio_id ? { servicio_id: l.servicio_id, ...(esDuena() ? { precio: l.precio ?? '' } : {}) } : { nombre: l.nombre, precio: l.precio, duracion: l.duracion })),
+      };
+      const r = await api(`/api/panel/citas/${c.id}`, { metodo: 'PATCH', datos });
+      toast(r.pagado && r.falta ? `Servicios guardados · falta cobrar ${dinero(r.falta)}` : 'Servicios guardados', 'ok');
+      alCambiar?.();
+      verCita(c.id, alCambiar);
+    } catch (x) { err.textContent = x.message; err.hidden = false; }
+  });
+}
+
+// ---------- cambiar la clienta de una cita (Erika) ----------
+function cambiarClienta(c, alCambiar) {
+  let elegida = null;
+  const h = abrirHoja(html`
+    <div class="cabeza-hoja"><div><p class="muted small">Ahora: ${c.clienta_nombre}</p><h2>Cambiar clienta</h2></div><button class="icono-btn" data-cerrar aria-label="Cerrar">${crudo(ICONOS.cerrar)}</button></div>
+    <p class="muted small">Para cuando la cita quedó a nombre de otra persona. Busca la clienta correcta o escribe una nueva.</p>
+    <label class="campo"><span>Buscar por nombre o celular</span><input class="input" id="buscaCl" type="search" autocomplete="off"></label>
+    <div class="chips-serv" id="resultadosCl"></div>
+    <div class="dos-col espacio-arriba">
+      <label class="campo"><span>O nueva: celular</span><input id="celNueva" type="tel" inputmode="tel" placeholder="300 123 4567"></label>
+      <label class="campo"><span>Nombre</span><input id="nomNueva" maxlength="80"></label>
+    </div>
+    <p class="aviso error" id="errCl" hidden></p>
+    <button class="btn bloque espacio-arriba" id="guardarCl">Guardar</button>`, { historial: true });
+  let t;
+  $('#buscaCl', h).oninput = (e) => {
+    clearTimeout(t);
+    const q = e.target.value.trim();
+    if (q.length < 2) return;
+    t = setTimeout(async () => {
+      try {
+        const r = await api(`/api/panel/clientas?q=${encodeURIComponent(q)}`);
+        pintar($('#resultadosCl', h), html`${r.clientas.slice(0, 10).map((x) => html`<button type="button" class="chip" data-cl="${x.id}" aria-pressed="false">${x.nombre} <small>${celularBonito(x.celular)}</small></button>`)}`);
+      } catch { /* sin resultados */ }
+    }, 250);
+  };
+  $('#resultadosCl', h).onclick = (e) => {
+    const b = e.target.closest('[data-cl]');
+    if (!b) return;
+    elegida = Number(b.dataset.cl);
+    for (const x of $$('[data-cl]', h)) x.setAttribute('aria-pressed', String(x === b));
+  };
+  $('#guardarCl', h).onclick = (e) => ocupado(e.currentTarget, async () => {
+    try {
+      const datos = elegida ? { accion: 'clienta', clienta_id: elegida } : { accion: 'clienta', celular: $('#celNueva', h).value, nombre: $('#nomNueva', h).value };
+      await api(`/api/panel/citas/${c.id}`, { metodo: 'PATCH', datos });
+      toast('Clienta cambiada', 'ok');
+      alCambiar?.();
+      verCita(c.id, alCambiar);
+    } catch (x) { $('#errCl', h).textContent = x.message; $('#errCl', h).hidden = false; }
+  });
 }
 
 // ---------- cobrar ----------

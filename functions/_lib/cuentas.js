@@ -115,3 +115,57 @@ export function gastosHormiga(gastos, { umbral = 20000, alerta = 150000 } = {}) 
     top: [...porConcepto.values()].sort((a, b) => b.total - a.total).slice(0, 5),
   };
 }
+
+export const TIPOS_AJUSTE = { bono: 1, descuento: -1, adelanto: -1 };
+
+/**
+ * Nómina de cada chica en un periodo: lo que generó, su comisión, propinas, bonos, descuentos, adelantos,
+ * lo ya pagado y lo que falta por pagar.
+ *   a_pagar = comisión + propinas + bonos − descuentos − adelantos
+ *   le_deja_al_spa = generado − comisión − costo de materiales
+ * @param {{colaboradora_id, servicio_id, nombre, monto, comision, costo, propina, ticket}[]} partes
+ * @param {{colaboradora_id, tipo, monto}[]} ajustes
+ * @param {{colaboradora_id, monto}[]} pagos
+ * @param {number[]} ids chicas que deben salir aunque no tengan movimientos
+ */
+export function liquidar(partes, ajustes = [], pagos = [], ids = []) {
+  const m = new Map();
+  const de = (id) => {
+    if (!m.has(id)) {
+      m.set(id, {
+        colaboradora_id: id, servicios: 0, clientas: new Set(), generado: 0, comision: 0, propinas: 0, costo: 0,
+        bonos: 0, descuentos: 0, adelantos: 0, pagado: 0, por_servicio: new Map(),
+      });
+    }
+    return m.get(id);
+  };
+  for (const id of ids) de(id);
+  for (const p of partes) {
+    if (p.colaboradora_id == null) continue;
+    const x = de(p.colaboradora_id);
+    x.servicios++; x.clientas.add(p.ticket); x.generado += p.monto; x.comision += p.comision || 0;
+    x.propinas += p.propina || 0; x.costo += p.costo || 0;
+    const k = p.servicio_id ?? 'x:' + p.nombre;
+    const s = x.por_servicio.get(k) || { nombre: p.nombre, cantidad: 0, generado: 0, comision: 0 };
+    s.cantidad++; s.generado += p.monto; s.comision += p.comision || 0;
+    x.por_servicio.set(k, s);
+  }
+  for (const a of ajustes) {
+    const x = de(a.colaboradora_id);
+    if (a.tipo === 'bono') x.bonos += a.monto;
+    else if (a.tipo === 'descuento') x.descuentos += a.monto;
+    else if (a.tipo === 'adelanto') x.adelantos += a.monto;
+  }
+  for (const p of pagos) de(p.colaboradora_id).pagado += p.monto;
+  return [...m.values()].map((x) => {
+    const a_pagar = x.comision + x.propinas + x.bonos - x.descuentos - x.adelantos;
+    return {
+      colaboradora_id: x.colaboradora_id, servicios: x.servicios, clientas: x.clientas.size, generado: x.generado,
+      ticket_promedio: x.clientas.size ? Math.round(x.generado / x.clientas.size) : 0,
+      comision: x.comision, propinas: x.propinas, bonos: x.bonos, descuentos: x.descuentos, adelantos: x.adelantos,
+      a_pagar, pagado: x.pagado, pendiente: a_pagar - x.pagado,
+      le_deja_al_spa: x.generado - x.comision - x.costo,
+      por_servicio: [...x.por_servicio.values()].sort((a, b) => b.generado - a.generado),
+    };
+  }).sort((a, b) => b.generado - a.generado);
+}

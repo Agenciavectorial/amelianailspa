@@ -5,8 +5,10 @@ import { puede, hashPin, tokenAleatorio } from '../auth.js';
 import { yoPublico } from './auth.js';
 import {
   leerAjustes, disponibilidad, cargarServicios, clientaPorCelular, insertarCita, moverCita,
-  cancelarCita, cambiarEstado, detalleCita, ESTADOS_ACTIVOS,
+  cancelarCita, cambiarEstado, detalleCita, ESTADOS_ACTIVOS, sentenciaSlots, esChoque,
 } from '../reservas.js';
+import { seCruza } from '../disponibilidad.js';
+import { recalcularComisionesCita } from './cuentas.js';
 import { ahoraBogota, difDias, sumarDias, aMinutos } from '../tiempo.js';
 import { avisarEquipo, avisarClienta } from '../notificaciones.js';
 import { fidelidad } from './clientas.js';
@@ -55,6 +57,78 @@ async function colaboradoraDe(db, id) {
 }
 
 function quien(sesion) { return `${sesion.nombre} (#${sesion.id})`; }
+
+function duracionLinea(x) {
+  const d = v.entero(Number(x || 0), 'duración', { min: 0, max: 600 });
+  if (d % 5) falla(400, 'La duración va de 5 en 5 minutos.');
+  return d;
+}
+
+/**
+ * Reemplaza los servicios de una cita. Erika puede cambiar precio y duración de cada uno; las chicas agregan o quitan
+ * servicios del catálogo (con su precio) y adicionales con su valor. Si la duración cambia, la cita se alarga o acorta
+ * (salvo que se pida no tocar la hora) sin cruzarse nunca con otra cita. Las comisiones de lo ya cobrado se recalculan.
+ */
+async function cambiarServicios(db, sesion, cita, body) {
+  if (cita.estado === 'cancelada') falla(409, 'La cita está cancelada. Reactívala primero.');
+  const lineas = Array.isArray(body.lineas) ? body.lineas : [];
+  if (!lineas.length) falla(400, 'La cita debe tener al menos un servicio.');
+  if (lineas.length > 15) falla(400, 'Máximo 15 servicios en una cita.');
+  const { results: actuales } = await db.prepare('SELECT servicio_id, nombre, precio, duracion FROM cita_servicios WHERE cita_id = ? ORDER BY orden').bind(cita.id).all();
+  const ids = [...new Set(lineas.filter((l) => l && l.servicio_id).map((l) => v.entero(Number(l.servicio_id), 'servicio', { min: 1 })))];
+  const cat = new Map();
+  if (ids.length) {
+    const { results } = await db.prepare(`SELECT id, nombre, precio, duracion FROM servicios WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all();
+    for (const s of results) cat.set(s.id, s);
+  }
+  const precioDe = (x, campo) => (x === '' || x == null ? null : v.entero(Number(x), campo, { min: 0, max: 50_000_000 }));
+  const nuevas = lineas.map((l) => {
+    if (l && l.servicio_id) {
+      const s = cat.get(Number(l.servicio_id));
+      if (!s) falla(400, 'Alguno de los servicios ya no existe.');
+      const antes = actuales.find((a) => a.servicio_id === s.id);
+      const precio = sesion.esPropietaria && 'precio' in l ? precioDe(l.precio, `precio de ${s.nombre}`) : (antes ? antes.precio : s.precio);
+      const duracion = sesion.esPropietaria && l.duracion != null && l.duracion !== '' ? duracionLinea(l.duracion) : (antes ? antes.duracion : s.duracion);
+      return { servicio_id: s.id, nombre: s.nombre, precio, duracion };
+    }
+    const precio = precioDe(l?.precio, 'valor del adicional');
+    if (precio == null) falla(400, 'Escribe el valor del adicional.');
+    return { servicio_id: null, nombre: v.texto(l?.nombre, 'nombre del adicional', { min: 2, max: 80 }), precio, duracion: duracionLinea(l?.duracion) };
+  });
+  const total = nuevas.reduce((a, x) => a + x.duracion, 0);
+  const ajustar = body.ajustar_hora !== false && total > 0;
+  const fin = ajustar ? cita.inicio + total : cita.fin;
+  if (fin > 1440) falla(400, 'Con esa duración la cita pasaría de medianoche.');
+  const precioTotal = nuevas.every((x) => x.precio != null) ? nuevas.reduce((a, x) => a + x.precio, 0) : null;
+  const forzar = sesion.esPropietaria && v.bool(body.forzar);
+  if (fin > cita.fin && !forzar) {
+    const { results } = await db.prepare('SELECT inicio, fin FROM bloqueos WHERE fecha = ? AND (colaboradora_id IS NULL OR colaboradora_id = ?)').bind(cita.fecha, cita.colaboradora_id).all();
+    if (seCruza(cita.fin, fin, results)) falla(409, 'El tiempo extra cae en un horario bloqueado. Puedes guardar sin alargar la cita.', { codigo: 'bloqueado', puede_forzar: sesion.esPropietaria });
+  }
+  const tieneSlots = (await db.prepare('SELECT COUNT(*) AS n FROM cita_slots WHERE cita_id = ?').bind(cita.id).first()).n > 0;
+  const texto = (l) => l.map((x) => x.nombre).join(' + ');
+  const sent = [
+    db.prepare('DELETE FROM cita_servicios WHERE cita_id = ?').bind(cita.id),
+    ...nuevas.map((x, i) => db.prepare('INSERT INTO cita_servicios (cita_id, servicio_id, nombre, precio, duracion, orden) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(cita.id, x.servicio_id, x.nombre, x.precio, x.duracion, i)),
+    db.prepare(`UPDATE citas SET fin = ?, precio_total = ?, actualizado = datetime('now') WHERE id = ?`).bind(fin, precioTotal, cita.id),
+  ];
+  if (tieneSlots && fin !== cita.fin) {
+    sent.push(db.prepare('DELETE FROM cita_slots WHERE cita_id = ?').bind(cita.id));
+    sent.push(sentenciaSlots(db, cita.colaboradora_id, cita.fecha, cita.inicio, fin, 'citas.id = ?5', cita.id));
+  }
+  sent.push(db.prepare(`INSERT INTO registro (quien, accion, cita_id, detalle) VALUES (?, 'servicios', ?, ?)`)
+    .bind(quien(sesion), cita.id, `${texto(actuales)} → ${texto(nuevas)}${precioTotal != null ? ` · total ${precioTotal}` : ''}`.slice(0, 500)));
+  try {
+    await db.batch(sent);
+  } catch (e) {
+    if (esChoque(e)) falla(409, 'No cabe: el tiempo extra se cruza con la siguiente cita. Puedes guardar sin alargar la cita o mover la otra.', { codigo: 'ocupado' });
+    throw e;
+  }
+  await recalcularComisionesCita(db, cita.id);
+  const pagado = (await db.prepare('SELECT COALESCE(SUM(monto), 0) AS t FROM pagos WHERE cita_id = ?').bind(cita.id).first()).t;
+  return { ok: true, fin, precio_total: precioTotal, pagado, falta: precioTotal != null ? Math.max(0, precioTotal - pagado) : null };
+}
 
 export function rutasPanel(r) {
   // ---------- arranque: todo lo que el panel necesita en una sola llamada ----------
@@ -257,6 +331,22 @@ export function rutasPanel(r) {
       await moverCita(db, cita, { colaboradoraId, fecha, inicio, quien: quien(sesion), forzar });
       enSegundoPlano(avisarEquipo(env, cita.id, 'movida', { excluirId: sesion.id }));
       enSegundoPlano(avisarClienta(env, cita.id, 'movida'));
+    } else if (accion === 'servicios') {
+      // Cambiar, quitar o agregar servicios (también adicionales que la clienta pide en el momento).
+      return await cambiarServicios(db, sesion, cita, body);
+    } else if (accion === 'clienta') {
+      // La cita quedó a nombre de otra persona: Erika la pasa a la clienta correcta (existente o nueva).
+      if (!sesion.esPropietaria) falla(403, 'Solo Erika puede cambiar la clienta de una cita.');
+      let clientaId;
+      if (body.clienta_id) {
+        const cl = await db.prepare("SELECT id FROM clientas WHERE id = ? AND celular NOT LIKE 'eliminada-%'").bind(v.entero(Number(body.clienta_id), 'clienta', { min: 1 })).first();
+        if (!cl) falla(404, 'La clienta no existe.');
+        clientaId = cl.id;
+      } else clientaId = await clientaPorCelular(db, v.texto(body.nombre, 'nombre de la clienta', { min: 2, max: 80 }), v.celular(body.celular));
+      await db.batch([
+        db.prepare(`UPDATE citas SET clienta_id = ?, actualizado = datetime('now') WHERE id = ?`).bind(clientaId, cita.id),
+        db.prepare(`INSERT INTO registro (quien, accion, cita_id, detalle) VALUES (?, 'clienta', ?, ?)`).bind(quien(sesion), cita.id, `${cita.clienta_id} → ${clientaId}`),
+      ]);
     } else {
       falla(400, 'Acción inválida.');
     }
@@ -662,6 +752,24 @@ export function rutasPanel(r) {
       if (/UNIQUE/i.test(String(e.message))) falla(409, 'Ya existe otra clienta con ese celular.');
       throw e;
     }
+    return { ok: true };
+  });
+
+  // Las chicas también anotan lo que saben de sus clientas (preferencias, notas, cumpleaños); nombre y celular solo Erika.
+  r.patch('/api/panel/clientas/:id', 'sesion', async ({ db, sesion, params, body }) => {
+    exigir(sesion, 'ver_clientas');
+    const id = v.entero(Number(params.id), 'clienta', { min: 1 });
+    if (!sesion.esPropietaria) {
+      const atendida = await db.prepare('SELECT 1 FROM citas WHERE clienta_id = ? AND colaboradora_id = ? LIMIT 1').bind(id, sesion.id).first();
+      if (!atendida) falla(403, 'No has atendido a esta clienta.');
+    }
+    let cumple = String(body.cumpleanos || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(cumple)) cumple = cumple.slice(5);
+    if (cumple && !/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(cumple)) falla(400, 'Cumpleaños: usa el formato MM-DD.');
+    const r1 = await db.prepare('UPDATE clientas SET notas = ?, preferencias = ?, cumpleanos = ? WHERE id = ?').bind(
+      v.texto(body.notas, 'notas', { max: 1000, opcional: true }), v.texto(body.preferencias, 'preferencias', { max: 500, opcional: true }), cumple, id,
+    ).run();
+    if (!r1.meta.changes) falla(404, 'La clienta no existe.');
     return { ok: true };
   });
 

@@ -1,7 +1,7 @@
 // Importador CSV (solo Erika): servicios, clientas y citas (pensado para lo que se exporte de Kumbio).
-import { api, html, crudo, pintar, $, $$, toast, ICONOS } from '/app-citas/js/util.js?v=ebff92790b';
-import { leerCSV, aObjetos, aCSV } from '/app-citas/js/csv.js?v=ebff92790b';
-import { recargar } from './estado.js?v=ebff92790b';
+import { api, html, crudo, pintar, $, $$, toast, ICONOS } from '/app-citas/js/util.js?v=2b5c668f6a';
+import { leerCSV, aObjetos, aCSV } from '/app-citas/js/csv.js?v=2b5c668f6a';
+import { recargar } from './estado.js?v=2b5c668f6a';
 
 // Formato de la exportación de Kumbio (docs/migracion-kumbio/FORMATO-IMPORTACION.md). También acepta sinónimos.
 const TIPOS = {

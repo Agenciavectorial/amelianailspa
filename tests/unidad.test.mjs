@@ -299,3 +299,30 @@ test('seguridad: nombre del dispositivo y PIN débiles', () => {
   for (const p of ['111111', '123456', '987654', '121212', '456456']) assert.ok(pinDebil(p), p);
   for (const p of ['246813', '135792', '903172']) assert.ok(!pinDebil(p), p);
 });
+
+import { liquidar } from '../functions/_lib/cuentas.js';
+
+test('nómina: comisión + propinas + bonos − descuentos − adelantos, pagado y pendiente por chica', () => {
+  const partes = [
+    { colaboradora_id: 1, servicio_id: 10, nombre: 'Semi', monto: 60000, comision: 30000, costo: 5000, propina: 5000, ticket: 'p1' },
+    { colaboradora_id: 1, servicio_id: 11, nombre: 'Diseño', monto: 10000, comision: 4000, costo: 0, propina: 0, ticket: 'p1' },
+    { colaboradora_id: 2, servicio_id: 10, nombre: 'Semi', monto: 40000, comision: 16000, costo: 5000, propina: 0, ticket: 'p2' },
+  ];
+  const ajustes = [
+    { colaboradora_id: 1, tipo: 'bono', monto: 20000 },
+    { colaboradora_id: 1, tipo: 'descuento', monto: 3000 },
+    { colaboradora_id: 1, tipo: 'adelanto', monto: 10000 },
+  ];
+  const [a, b, c] = liquidar(partes, ajustes, [{ colaboradora_id: 1, monto: 30000 }], [1, 2, 3]);
+  assert.equal(a.colaboradora_id, 1);
+  assert.equal(a.generado, 70000);
+  assert.equal(a.clientas, 1, 'dos servicios en la misma cita son una clienta');
+  assert.equal(a.ticket_promedio, 70000);
+  assert.equal(a.a_pagar, 34000 + 5000 + 20000 - 3000 - 10000);
+  assert.equal(a.pendiente, a.a_pagar - 30000);
+  assert.equal(a.le_deja_al_spa, 70000 - 34000 - 5000);
+  assert.equal(a.por_servicio[0].nombre, 'Semi');
+  assert.equal(b.a_pagar, 16000);
+  assert.equal(c.colaboradora_id, 3, 'sale aunque no tenga movimientos');
+  assert.equal(c.a_pagar, 0);
+});

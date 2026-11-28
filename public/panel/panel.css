@@ -623,3 +623,29 @@ a.stat { text-decoration: none; color: inherit; }
 .pa-cabeza { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .pa-cabeza h2 { font-size: 1.1rem; }
 body.con-panel-horario .fab { display: none; }
+
+/* Nómina del equipo (Cuentas → Equipo y "Tu pago" de cada chica) */
+.lista-nomina { display: grid; gap: 0 16px; grid-template-columns: minmax(0, 1fr); }
+.nomina-chica { min-width: 0; }
+.nomina-chica .btn { white-space: normal; }
+@media (min-width: 900px) { .lista-nomina { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.nc-cabeza { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.nc-cabeza h2 { margin: 0; }
+.nc-cabeza .avatar { background: var(--c, var(--rosa-deep)); color: #fff; }
+.tabla-nomina { padding: 0; }
+.tabla-nomina .dc-fila.suma strong, .txt-ok { color: var(--exito); }
+.tabla-nomina .dc-fila.resta strong, .txt-mal { color: var(--error); }
+.tabla-nomina .dc-fila.pendiente strong { color: var(--error); }
+.nomina-chica .btn.ghost { margin-top: 6px; }
+
+/* Editar servicios de una cita */
+.lineas-cita { display: grid; gap: 8px; margin-bottom: 12px; }
+.linea-cita { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 10px 12px; background: var(--blanco); border: 1.5px solid var(--linea); border-radius: var(--radio); }
+.linea-cita strong { display: block; font-size: .92rem; }
+.linea-cita small { color: var(--gris); font-size: .78rem; }
+.linea-cita input { width: 110px; }
+.linea-cita .lc-precio { font-weight: 600; white-space: nowrap; }
+.total-edicion { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 2px; border-top: 1px solid var(--linea); margin-top: 8px; }
+.total-edicion strong { font-family: var(--serif); font-size: 1.3rem; }
+.adicional-form { display: grid; grid-template-columns: 1fr 110px 90px; gap: 8px; align-items: end; }
+@media (max-width: 420px) { .adicional-form { grid-template-columns: 1fr 1fr; } .adicional-form .btn { grid-column: 1 / -1; } }

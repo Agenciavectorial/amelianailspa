@@ -8,6 +8,9 @@ Panel → **Cuentas**. Los datos viven en la base (D1) y se ven iguales en todos
 |---|---|---|
 | Ingresos | Todo el spa, por día/semana/mes, por servicio, por chica y por método de pago | Solo lo suyo: hoy, semana, mes |
 | Comisiones | Las define (general y por servicio) y ve las de todas | Ve su % y cuánto gana |
+| Nómina (Equipo) | Lo que genera y gana cada chica, bonos, descuentos, adelantos y pagos | "Tu pago": lo suyo del periodo, con sus bonos, descuentos y pagos recibidos |
+| Corregir cobros y comisiones | Sí (valor, propina, método y comisión a mano) | No |
+| Cambiar servicios de una cita | Sí, con precio especial por servicio | En sus citas: agrega o quita servicios del catálogo y adicionales con su valor |
 | Gastos, metas, deudas | Sí | No |
 | Ventas sin cita | Para cualquier chica y cualquier fecha | Solo a su nombre, de hoy o de los 2 días anteriores |
 
@@ -44,3 +47,33 @@ Reglas y módulos.
 Cada cambio (cobro, venta, gasto, cita…) queda en el registro; los paneles abiertos preguntan cada 20 s y al volver a la app,
 y recargan la pantalla. Antes solo se avisaban citas nuevas/movidas/canceladas de *otras* personas: por eso un cobro hecho en un
 celular no aparecía en los demás (ni en el computador de la misma persona). Corregido en `/api/panel/novedades`.
+
+## Nómina del equipo (Cuentas → Equipo)
+
+Usa el mismo periodo de arriba (día, semana, mes, año o fechas libres), así Erika paga por semana, quincena o mes.
+
+- **Quién genera más:** lo que generó cada chica y cuánto *le deja al spa* (generado − su comisión − costo de materiales).
+- **Tarjeta de cada chica:** servicios, clientas, generado, ticket promedio y la cuenta de su pago:
+
+  `total a pagar = comisión + propinas + bonos − descuentos − adelantos`
+
+- **Bonos, descuentos y adelantos/vales:** "+ Bono o descuento". Quedan con fecha y concepto, y la chica los ve.
+- **Registrar pago:** valor, método y periodo pagado. "Falta por pagar" resta los pagos cuyo periodo cabe completo en el
+  que se está viendo (un pago semanal sí cuenta al ver el mes; un pago mensual no cuenta al ver una sola semana).
+- **Ver detalle y corregir:** cada servicio de la chica con ✎ para corregir valor, propina, método o **comisión a mano**.
+  La comisión vacía vuelve a ser automática. Una comisión puesta a mano no la cambian "Recalcular" ni los cambios de servicios.
+
+## Cambios en la cita (servicios y adicionales)
+
+En la cita → **Cambiar o agregar servicios**:
+
+- Quitar o cambiar un servicio (la clienta cambió de idea) y agregar otros del catálogo.
+- **Adicional** que no está en el catálogo (ej. "Diseño en 2 uñas"): nombre, valor y minutos.
+- Erika puede poner **precio especial** a cada servicio de esa cita (no cambia el catálogo).
+- Por defecto la hora de salida se ajusta a la nueva duración. Si el tiempo extra se cruza con la siguiente cita, no deja
+  guardar así: se desmarca "Ajustar la hora de salida" o se mueve la otra cita. Nunca quedan dos citas encimadas.
+- Si ya se había cobrado, la comisión del cobro se recalcula con los servicios nuevos y la cita muestra lo que falta por cobrar.
+- Cada cambio queda en el historial de la cita.
+
+Erika también puede **cambiar la clienta** de una cita (quedó a nombre de otra persona). Las chicas pueden anotar
+preferencias, notas y cumpleaños de las clientas que han atendido (si tienen el permiso de ver clientas); nombre y celular solo Erika.

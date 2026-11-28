@@ -2,11 +2,11 @@
 // - Erika: ingresos por día/semana/mes, por servicio y por chica, ticket promedio, servicio más rentable, gastos con
 //   categorías y alerta de gastos hormiga, comisiones, metas de ahorro/inversión y deudas con cuotas.
 // - Cada chica: SOLO lo suyo (servicios de hoy, de la semana y del mes, y cuánto gana).
-import { api, html, crudo, pintar, $, $$, toast, ocupado, confirmar, abrirHoja, cerrarHoja, dinero, fechaCorta, sumarDias, ICONOS } from '/app-citas/js/util.js?v=ebff92790b';
-import { S, esDuena, puede } from './estado.js?v=ebff92790b';
+import { api, html, crudo, pintar, $, $$, toast, ocupado, confirmar, abrirHoja, cerrarHoja, dinero, fechaCorta, sumarDias, ICONOS } from '/app-citas/js/util.js?v=2b5c668f6a';
+import { S, esDuena, puede } from './estado.js?v=2b5c668f6a';
 
 export const METODOS = { efectivo: 'Efectivo', nequi: 'Nequi', daviplata: 'Daviplata', tarjeta: 'Tarjeta', transferencia: 'Transferencia', otro: 'Otro' };
-const PESTANAS = [['resumen', 'Resumen'], ['movimientos', 'Ventas'], ['gastos', 'Gastos'], ['comisiones', 'Comisiones'], ['metas', 'Metas'], ['deudas', 'Deudas']];
+const PESTANAS = [['resumen', 'Resumen'], ['equipo', 'Equipo'], ['movimientos', 'Ventas'], ['gastos', 'Gastos'], ['comisiones', 'Comisiones'], ['metas', 'Metas'], ['deudas', 'Deudas']];
 
 let pestana = 'resumen';
 // Periodo que se está viendo: tipo (día, semana, mes, año o fechas libres) + una fecha "ancla".
@@ -115,7 +115,7 @@ export async function vista(v) {
       ${puede('gestionar_citas') ? html`<button class="btn chico" id="nuevaVenta">${crudo(ICONOS.mas)} Venta</button>` : ''}
     </header>
     ${esDuena() ? html`<div class="pestanas" role="tablist">${PESTANAS.map(([k, t]) => html`<button data-pest="${k}" aria-pressed="${k === pestana}">${t}</button>`)}</div>` : ''}
-    ${!esDuena() || ['resumen', 'movimientos', 'gastos'].includes(pestana) ? barraPeriodo() : ''}
+    ${!esDuena() || ['resumen', 'equipo', 'movimientos', 'gastos'].includes(pestana) ? barraPeriodo() : ''}
     <div id="cuentas"><div class="turnos-cargando"><span class="girando oscuro"></span></div></div>`);
   for (const b of $$('[data-pest]', v)) b.onclick = () => { pestana = b.dataset.pest; vista(v); };
   for (const b of $$('[data-modo]', v)) {
@@ -153,14 +153,18 @@ export async function vista(v) {
   const caja = $('#cuentas', v);
   caja.addEventListener('click', (e) => { const b = e.target.closest('[data-valor]'); if (b) toast(b.dataset.valor); });
   if (!esDuena()) return vistaChica(caja, r, v);
-  const fn = { resumen: vistaResumen, movimientos: vistaMovimientos, gastos: vistaGastos, comisiones: vistaComisiones, metas: vistaMetas, deudas: vistaDeudas }[pestana];
+  const fn = { resumen: vistaResumen, equipo: vistaEquipo, movimientos: vistaMovimientos, gastos: vistaGastos, comisiones: vistaComisiones, metas: vistaMetas, deudas: vistaDeudas }[pestana];
   await fn(caja, r, v);
   estilos(caja);
 }
 
 // ---------- vista de cada chica ----------
-async function vistaChica(caja, [, , desde, hasta, agrupar], v) {
-  const d = await api(`/api/panel/cuentas?desde=${desde}&hasta=${hasta}&agrupar=${agrupar}`);
+async function vistaChica(caja, [, etiqueta, desde, hasta, agrupar], v) {
+  const [d, n] = await Promise.all([
+    api(`/api/panel/cuentas?desde=${desde}&hasta=${hasta}&agrupar=${agrupar}`),
+    api(`/api/panel/nomina?desde=${desde}&hasta=${hasta}`),
+  ]);
+  const yo = n.chicas[0];
   const tile = (t, x, dest) => html`<div class="stat ${dest ? 'destacado' : ''}"><span>${t}</span><strong>${dinero(x.comision + x.propinas)}</strong>
     <small>${x.servicios} servicio${x.servicios === 1 ? '' : 's'}${x.propinas ? ` · ${dinero(x.propinas)} propinas` : ''}</small></div>`;
   pintar(caja, html`
@@ -168,12 +172,222 @@ async function vistaChica(caja, [, , desde, hasta, agrupar], v) {
       ${tile('Ganas hoy', d.dia, true)}${tile('Esta semana', d.semana)}${tile('Este mes', d.mes)}
       <div class="stat"><span>Tu comisión</span><strong>${d.comision_pct}%</strong><small>la define Erika por servicio</small></div>
     </div>
+    ${yo ? html`<section class="tarjeta bloque-ajustes"><h2>Tu pago <span class="muted">${etiqueta}</span></h2>
+      ${tablaNomina(yo)}
+      ${n.ajustes.length ? html`<h3 class="espacio-arriba">Bonos, descuentos y adelantos</h3>${listaAjustes(n.ajustes, false)}` : ''}
+      ${n.pagos.length ? html`<h3 class="espacio-arriba">Pagos que te hizo Erika</h3>${listaPagos(n.pagos, false)}` : ''}
+    </section>` : ''}
     <section class="tarjeta bloque-ajustes"><h2>Lo que vendiste</h2>${grafica(d.serie, { agrupar })}</section>
+    ${yo?.por_servicio.length ? html`<section class="tarjeta bloque-ajustes"><h2>Por servicio</h2>
+      ${barras(yo.por_servicio, { valor: (x) => x.generado, nombre: (x) => x.nombre, detalle: (x) => `${x.cantidad}× · ganas ${dinero(x.comision)}` })}</section>` : ''}
     <section class="tarjeta bloque-ajustes espacio-arriba"><h2>Tus servicios <span class="muted">${d.rango.servicios} · ganas ${dinero(d.rango.comision + d.rango.propinas)}</span></h2>
       ${listaMovimientos(d.movimientos, { propia: true })}</section>
-    <p class="muted small espacio-arriba">Ves solo tus servicios y tu comisión. Si algo no cuadra, díselo a Erika.</p>`);
+    <p class="muted small espacio-arriba">Ves solo tus servicios y tu pago. Si algo no cuadra, díselo a Erika.</p>`);
   estilos(caja);
   activarBorrar(caja, d.movimientos, v);
+}
+
+// ---------- nómina: piezas compartidas (Erika y cada chica) ----------
+const TIPOS = { bono: ['Bono', '+'], descuento: ['Descuento', '−'], adelanto: ['Adelanto / vale', '−'] };
+
+function tablaNomina(x) {
+  const fila = (t, val, { signo = '', clase = '' } = {}) => html`<div class="dc-fila ${clase}"><span>${t}</span><strong>${signo}${dinero(val)}</strong></div>`;
+  return html`<div class="dc-datos tabla-nomina">
+    <div class="dc-fila"><span>Servicios · clientas</span><strong>${x.servicios} · ${x.clientas}</strong></div>
+    ${fila('Generó (lo que pagaron las clientas)', x.generado)}
+    ${fila('Comisión', x.comision)}
+    ${x.propinas ? fila('Propinas', x.propinas, { signo: '+ ' }) : ''}
+    ${x.bonos ? fila('Bonos', x.bonos, { signo: '+ ', clase: 'suma' }) : ''}
+    ${x.descuentos ? fila('Descuentos', x.descuentos, { signo: '− ', clase: 'resta' }) : ''}
+    ${x.adelantos ? fila('Adelantos y vales', x.adelantos, { signo: '− ', clase: 'resta' }) : ''}
+    ${fila('Total a pagar', x.a_pagar, { clase: 'total' })}
+    ${x.pagado ? fila('Ya pagado', x.pagado, { signo: '− ' }) : ''}
+    ${x.pagado ? fila(x.pendiente < 0 ? 'Pagado de más' : 'Falta por pagar', Math.abs(x.pendiente), { clase: `total ${x.pendiente > 0 ? 'pendiente' : ''}` }) : ''}
+  </div>`;
+}
+
+function listaAjustes(l, editable) {
+  return html`<div class="lista-mov">${l.map((a) => html`<div class="fila-mov">
+    <span class="fm-fecha"><strong>${fechaCorta(a.fecha).replace(/ \S+$/, '')}</strong><small>${TIPOS[a.tipo][0]}</small></span>
+    <span class="fm-cuerpo"><strong>${a.concepto}</strong></span>
+    <span class="fm-valor"><strong class="${a.tipo === 'bono' ? 'txt-ok' : 'txt-mal'}">${TIPOS[a.tipo][1]} ${dinero(a.monto)}</strong></span>
+    ${editable ? html`<button class="icono-btn chico" data-borrar-ajuste="${a.id}" aria-label="Quitar">${crudo(ICONOS.cerrar)}</button>` : ''}
+  </div>`)}</div>`;
+}
+
+function listaPagos(l, editable) {
+  return html`<div class="lista-mov">${l.map((p) => html`<div class="fila-mov">
+    <span class="fm-fecha"><strong>${fechaCorta(p.fecha).replace(/ \S+$/, '')}</strong><small>Pago</small></span>
+    <span class="fm-cuerpo"><strong>${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}</strong><span>${[METODOS[p.metodo] || p.metodo, p.nota].filter(Boolean).join(' · ')}</span></span>
+    <span class="fm-valor"><strong>${dinero(p.monto)}</strong></span>
+    ${editable ? html`<button class="icono-btn chico" data-borrar-pago="${p.id}" aria-label="Quitar">${crudo(ICONOS.cerrar)}</button>` : ''}
+  </div>`)}</div>`;
+}
+
+// ---------- Erika: equipo (lo que genera y lo que gana cada chica) ----------
+async function vistaEquipo(caja, [, etiqueta, desde, hasta], v) {
+  const n = await api(`/api/panel/nomina?desde=${desde}&hasta=${hasta}`);
+  const t = n.totales;
+  pintar(caja, html`
+    <div class="stats">
+      <div class="stat destacado"><span>Generó el equipo</span><strong>${dinero(t.generado)}</strong><small>${etiqueta}</small></div>
+      <div class="stat"><span>Total a pagar</span><strong>${dinero(t.a_pagar)}</strong><small>comisiones + propinas + bonos − descuentos</small></div>
+      <div class="stat"><span>Ya pagado</span><strong>${dinero(t.pagado)}</strong><small>pagos registrados en el periodo</small></div>
+      <div class="stat ${t.pendiente > 0 ? 'negativo' : ''}"><span>Falta por pagar</span><strong>${dinero(Math.max(0, t.pendiente))}</strong><small>${t.pendiente > 0 ? 'al equipo' : 'todo al día'}</small></div>
+    </div>
+    <section class="tarjeta bloque-ajustes"><h2>Quién genera más</h2>
+      ${barras(n.chicas, { valor: (x) => x.generado, nombre: (x) => x.nombre, color: (x) => x.color, detalle: (x) => `${x.servicios} serv. · al spa le deja ${dinero(x.le_deja_al_spa)}` })}
+      <p class="muted small">"Le deja al spa" = lo que generó − su comisión − el costo de materiales de sus servicios.</p></section>
+    <div class="lista-nomina">${n.chicas.map((x) => html`
+      <section class="tarjeta bloque-ajustes nomina-chica" data-id="${x.colaboradora_id}">
+        <div class="nc-cabeza"><span class="avatar inicial" data-c="${x.color}">${x.nombre[0]}</span>
+          <div><h2>${x.nombre}</h2><span class="muted small">Comisión general ${x.comision_pct}% · ticket promedio ${x.clientas ? dinero(x.ticket_promedio) : '—'}</span></div></div>
+        ${tablaNomina(x)}
+        <div class="dos-col espacio-arriba">
+          <button class="btn sec" data-ajuste="${x.colaboradora_id}">+ Bono o descuento</button>
+          <button class="btn ${x.pendiente > 0 ? '' : 'sec'}" data-pagar="${x.colaboradora_id}">Registrar pago</button>
+        </div>
+        <button class="btn ghost bloque" data-detalle="${x.colaboradora_id}">Ver detalle y corregir</button>
+      </section>`)}</div>
+    <p class="muted small">Toca "Ver detalle" para ver cada servicio, corregir un cobro o su comisión, y quitar bonos o pagos. Los porcentajes se cambian en la pestaña Comisiones.</p>`);
+  estilos(caja);
+  const chica = (id) => n.chicas.find((x) => x.colaboradora_id === Number(id));
+  caja.onclick = (e) => {
+    const b = e.target.closest('[data-ajuste],[data-pagar],[data-detalle]');
+    if (!b) return;
+    if (b.dataset.ajuste) return nuevoAjuste(chica(b.dataset.ajuste), () => vista(v));
+    if (b.dataset.pagar) return registrarPago(chica(b.dataset.pagar), desde, hasta, () => vista(v));
+    if (b.dataset.detalle) return detalleChica(chica(b.dataset.detalle), desde, hasta, etiqueta, v);
+  };
+}
+
+async function detalleChica(x, desde, hasta, etiqueta, v) {
+  let n;
+  try { n = await api(`/api/panel/nomina?desde=${desde}&hasta=${hasta}&colaboradora=${x.colaboradora_id}`); } catch (e) { toast(e.message, 'error'); return; }
+  const c = n.chicas[0] || x;
+  const h = abrirHoja(html`
+    <div class="cabeza-hoja"><div><p class="muted small">${etiqueta}</p><h2>${c.nombre}</h2></div><button class="icono-btn" data-cerrar aria-label="Cerrar">${crudo(ICONOS.cerrar)}</button></div>
+    ${tablaNomina(c)}
+    <div class="dos-col espacio-arriba">
+      <button class="btn sec" id="dcAjuste">+ Bono o descuento</button>
+      <button class="btn" id="dcPagar">Registrar pago</button>
+    </div>
+    ${c.por_servicio.length ? html`<h3 class="espacio-arriba">Por servicio</h3>${barras(c.por_servicio, { valor: (s) => s.generado, nombre: (s) => s.nombre, detalle: (s) => `${s.cantidad}× · comisión ${dinero(s.comision)}` })}` : ''}
+    <h3 class="espacio-arriba">Bonos, descuentos y adelantos</h3>
+    ${n.ajustes.length ? listaAjustes(n.ajustes, true) : html`<p class="muted small">Ninguno en este periodo.</p>`}
+    <h3 class="espacio-arriba">Pagos</h3>
+    ${n.pagos.length ? listaPagos(n.pagos, true) : html`<p class="muted small">Aún no hay pagos registrados en este periodo.</p>`}
+    <h3 class="espacio-arriba">Servicios y ventas</h3>
+    <p class="muted small">Toca ✎ para corregir el valor, el método o la comisión de un cobro.</p>
+    ${listaMovimientos(n.movimientos)}`, { historial: true });
+  estilos(h);
+  const otraVez = () => { vista(v); detalleChica(x, desde, hasta, etiqueta, v); };
+  $('#dcAjuste', h).onclick = () => nuevoAjuste(c, otraVez);
+  $('#dcPagar', h).onclick = () => registrarPago(c, desde, hasta, otraVez);
+  h.addEventListener('click', async (e) => {
+    const ba = e.target.closest('[data-borrar-ajuste]'), bp = e.target.closest('[data-borrar-pago]');
+    if (!ba && !bp) return;
+    if (!(await confirmar(ba ? '¿Quitar este bono o descuento?' : '¿Quitar este pago?', 'Se recalcula lo que falta por pagar.', { si: 'Quitar', peligro: true }))) return otraVez();
+    try { await api(ba ? `/api/panel/nomina/ajustes/${ba.dataset.borrarAjuste}` : `/api/panel/nomina/pagos/${bp.dataset.borrarPago}`, { metodo: 'DELETE' }); toast('Quitado'); } catch (y) { toast(y.message, 'error'); }
+    otraVez();
+  });
+  activarBorrar(h, n.movimientos, v, otraVez);
+}
+
+function nuevoAjuste(c, listo) {
+  let tipo = 'bono';
+  const h = abrirHoja(html`
+    <div class="cabeza-hoja"><div><p class="muted small">${c.nombre}</p><h2>Bono, descuento o adelanto</h2></div><button class="icono-btn" data-cerrar aria-label="Cerrar">${crudo(ICONOS.cerrar)}</button></div>
+    <form id="formAjuste">
+      <div class="segmentado ancho" id="tipoAjuste">${Object.entries(TIPOS).map(([k, [t]]) => html`<button type="button" data-tipo="${k}" aria-pressed="${k === tipo}">${t}</button>`)}</div>
+      <p class="muted small" id="ayudaAjuste">Suma a lo que se le paga (meta cumplida, domingo, ayuda extra…).</p>
+      <label class="campo"><span>Concepto</span><input name="concepto" maxlength="120" required placeholder="Ej. Meta del mes, material dañado, vale del martes…"></label>
+      <div class="dos-col">
+        <label class="campo"><span>Valor (COP)</span><input name="monto" type="number" inputmode="numeric" min="1" step="100" required></label>
+        <label class="campo"><span>Fecha</span><input name="fecha" type="date" value="${S.hoy}"></label>
+      </div>
+      <p class="aviso error" id="errAjuste" hidden></p>
+      <button class="btn bloque espacio-arriba" id="guardarAjuste">Guardar</button>
+    </form>`, { historial: true });
+  const AYUDA = { bono: 'Suma a lo que se le paga (meta cumplida, domingo, ayuda extra…).', descuento: 'Resta de lo que se le paga (material dañado, un error que se acordó descontar…).', adelanto: 'Plata que ya recibió antes del pago (vale, préstamo pequeño). Se resta del total.' };
+  $('#tipoAjuste', h).onclick = (e) => {
+    const b = e.target.closest('[data-tipo]');
+    if (!b) return;
+    tipo = b.dataset.tipo;
+    for (const x of $$('[data-tipo]', h)) x.setAttribute('aria-pressed', String(x === b));
+    $('#ayudaAjuste', h).textContent = AYUDA[tipo];
+  };
+  $('#formAjuste', h).onsubmit = (e) => {
+    e.preventDefault();
+    ocupado($('#guardarAjuste', h), async () => {
+      try {
+        await api('/api/panel/nomina/ajustes', { metodo: 'POST', datos: { ...Object.fromEntries(new FormData(e.target)), tipo, colaboradora_id: c.colaboradora_id } });
+        toast('Guardado', 'ok'); cerrarHoja(); listo();
+      } catch (x) { $('#errAjuste', h).textContent = x.message; $('#errAjuste', h).hidden = false; }
+    });
+  };
+}
+
+function registrarPago(c, desde, hasta, listo) {
+  const sugerido = Math.max(0, c.pendiente);
+  const h = abrirHoja(html`
+    <div class="cabeza-hoja"><div><p class="muted small">${c.nombre}</p><h2>Registrar pago</h2></div><button class="icono-btn" data-cerrar aria-label="Cerrar">${crudo(ICONOS.cerrar)}</button></div>
+    <p class="muted small">Le corresponden ${dinero(c.a_pagar)}${c.pagado ? `; ya se le pagaron ${dinero(c.pagado)}` : ''}.</p>
+    <form id="formPago">
+      <div class="dos-col">
+        <label class="campo"><span>Periodo desde</span><input name="desde" type="date" value="${desde}" required></label>
+        <label class="campo"><span>Hasta</span><input name="hasta" type="date" value="${hasta > S.hoy ? S.hoy : hasta}" required></label>
+      </div>
+      <div class="dos-col">
+        <label class="campo"><span>Valor pagado (COP)</span><input name="monto" type="number" inputmode="numeric" min="1" step="100" required value="${sugerido || ''}"></label>
+        <label class="campo"><span>Cómo se le pagó</span><select name="metodo">${opcionesMetodo()}</select></label>
+      </div>
+      <label class="campo"><span>Nota (opcional)</span><input name="nota" maxlength="200" placeholder="Ej. Pago de la semana"></label>
+      <p class="aviso error" id="errPago" hidden></p>
+      <button class="btn bloque espacio-arriba" id="guardarPago">Guardar pago</button>
+    </form>`, { historial: true });
+  $('#formPago', h).onsubmit = (e) => {
+    e.preventDefault();
+    ocupado($('#guardarPago', h), async () => {
+      try {
+        await api('/api/panel/nomina/pagos', { metodo: 'POST', datos: { ...Object.fromEntries(new FormData(e.target)), colaboradora_id: c.colaboradora_id } });
+        toast('Pago registrado', 'ok'); cerrarHoja(); listo();
+      } catch (x) { $('#errPago', h).textContent = x.message; $('#errPago', h).hidden = false; }
+    });
+  };
+}
+
+/** Erika corrige un cobro o una venta: valor, propina, método y la comisión (vacía = automática según los %). */
+function editarMovimiento(m, listo) {
+  const venta = m.tipo === 'venta';
+  const h = abrirHoja(html`
+    <div class="cabeza-hoja"><div><p class="muted small">${fechaCorta(m.fecha)}${m.clienta ? ` · ${m.clienta}` : ''}</p><h2>${venta ? 'Corregir venta' : 'Corregir cobro'}</h2></div><button class="icono-btn" data-cerrar aria-label="Cerrar">${crudo(ICONOS.cerrar)}</button></div>
+    <form id="formEditMov">
+      ${venta ? html`<label class="campo"><span>Concepto</span><input name="concepto" maxlength="120" value="${m.concepto}" required></label>
+        <label class="campo"><span>¿Quién la atendió?</span><select name="colaboradora_id"><option value="">Nadie (venta del spa)</option>${S.colaboradoras.map((c) => html`<option value="${c.id}" ${c.id === m.colaboradora_id ? crudo('selected') : ''}>${c.nombre}</option>`)}</select></label>`
+    : html`<p class="muted small">${m.concepto}${m.colaboradora ? ` · ${m.colaboradora}` : ''}</p>`}
+      <div class="dos-col">
+        <label class="campo"><span>Valor cobrado (COP)</span><input name="monto" type="number" inputmode="numeric" min="0" step="100" required value="${m.monto}"></label>
+        <label class="campo"><span>Propina</span><input name="propina" type="number" inputmode="numeric" min="0" step="100" value="${m.propina || 0}"></label>
+      </div>
+      <div class="dos-col">
+        <label class="campo"><span>Cómo pagó</span><select name="metodo">${opcionesMetodo(m.metodo)}</select></label>
+        <label class="campo"><span>Comisión de la chica</span><input name="comision" type="number" inputmode="numeric" min="0" step="100" value="${m.manual ? m.comision : ''}" placeholder="Automática: ${dinero(m.comision)}"></label>
+      </div>
+      <p class="muted small">Deja la comisión vacía para calcularla sola con los porcentajes. Si escribes un valor, queda fijo aunque cambien los %.</p>
+      <label class="campo"><span>Nota (opcional)</span><input name="nota" maxlength="200" value="${m.nota || ''}"></label>
+      <p class="aviso error" id="errEditMov" hidden></p>
+      <button class="btn bloque espacio-arriba" id="guardarEditMov">Guardar cambios</button>
+    </form>`, { historial: true });
+  $('#formEditMov', h).onsubmit = (e) => {
+    e.preventDefault();
+    ocupado($('#guardarEditMov', h), async () => {
+      try {
+        const r = await api(venta ? `/api/panel/ventas/${m.id}` : `/api/panel/cobros/${m.id}`, { metodo: 'PUT', datos: Object.fromEntries(new FormData(e.target)) });
+        toast(`Guardado · comisión ${dinero(r.comision)}`, 'ok'); cerrarHoja(); listo();
+      } catch (x) { $('#errEditMov', h).textContent = x.message; $('#errEditMov', h).hidden = false; }
+    });
+  };
 }
 
 function listaMovimientos(l, { propia = false } = {}) {
@@ -182,18 +396,23 @@ function listaMovimientos(l, { propia = false } = {}) {
     <div class="fila-mov">
       <span class="fm-fecha"><strong>${fechaCorta(m.fecha).replace(/ \S+$/, '')}</strong><small>${m.tipo === 'venta' ? 'Venta' : 'Cita'}</small></span>
       <span class="fm-cuerpo"><strong>${m.concepto}</strong><span>${[m.clienta, !propia && m.colaboradora, METODOS[m.metodo]].filter(Boolean).join(' · ')}</span></span>
-      <span class="fm-valor"><strong>${dinero(m.monto)}</strong><small>${propia ? `ganas ${dinero(m.comision + (m.propina || 0))}` : `comisión ${dinero(m.comision)}`}${m.propina ? ` · +${dinero(m.propina)} propina` : ''}</small></span>
+      <span class="fm-valor"><strong>${dinero(m.monto)}</strong><small>${propia ? `ganas ${dinero(m.comision + (m.propina || 0))}` : `comisión ${dinero(m.comision)}${m.manual ? ' (a mano)' : ''}`}${m.propina ? ` · +${dinero(m.propina)} propina` : ''}</small></span>
+      ${esDuena() ? html`<button class="icono-btn chico" data-editar="${i}" aria-label="Corregir">✎</button>` : ''}
       ${esDuena() || (m.tipo === 'venta' && m.fecha === S.hoy) ? html`<button class="icono-btn chico" data-borrar="${i}" aria-label="Borrar">${crudo(ICONOS.cerrar)}</button>` : ''}
     </div>`)}</div>`;
 }
 
-function activarBorrar(caja, l, v) {
+function activarBorrar(caja, l, v, despues) {
+  const listo = despues || (() => vista(v));
+  for (const b of $$('[data-editar]', caja)) {
+    b.onclick = (e) => { e.stopPropagation(); editarMovimiento(l[Number(b.dataset.editar)], listo); };
+  }
   for (const b of $$('[data-borrar]', caja)) {
     b.onclick = async (e) => {
       e.stopPropagation();
       const m = l[Number(b.dataset.borrar)];
       if (!(await confirmar(m.tipo === 'venta' ? '¿Borrar esta venta?' : '¿Borrar este cobro?', `${m.concepto} · ${dinero(m.monto)}. ${m.tipo === 'cobro' ? 'La cita queda sin cobrar.' : ''}`, { si: 'Borrar', peligro: true }))) return;
-      try { await api(m.tipo === 'venta' ? `/api/panel/ventas/${m.id}` : `/api/panel/cobros/${m.id}`, { metodo: 'DELETE' }); toast('Borrado'); vista(v); } catch (x) { toast(x.message, 'error'); }
+      try { await api(m.tipo === 'venta' ? `/api/panel/ventas/${m.id}` : `/api/panel/cobros/${m.id}`, { metodo: 'DELETE' }); toast('Borrado'); listo(); } catch (x) { toast(x.message, 'error'); }
     };
   }
 }

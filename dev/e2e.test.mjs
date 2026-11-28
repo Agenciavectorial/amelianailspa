@@ -457,6 +457,96 @@ test('cuentas: comisión congelada al cobrar, cada chica ve solo lo suyo y Erika
   assert.ok(dd.proxima);
 });
 
+test('nómina y cambios en la cita: adicionales en el momento, precio especial, comisión a mano, bonos, adelantos y pagos', async () => {
+  const D = proximoDiaHabil(11);
+  const leidy = cliente(base);
+  assert.equal((await leidy.pedir('/api/auth/login', { metodo: 'POST', datos: { id: ids.leidy, pin: '135792' } })).status, 200);
+  await erika.pedir(`/api/panel/comisiones/${ids.leidy}`, { metodo: 'PUT', datos: { comision_pct: 40 } });
+  // Precios fijos para la prueba
+  const { cuerpo: arr } = await erika.pedir('/api/panel/arranque');
+  const semi = arr.servicios.find((s) => s.id === ids.semipermanente), forr = arr.servicios.find((s) => s.id === ids.forrado);
+  for (const [s, precio] of [[semi, 60000], [forr, 80000]]) {
+    assert.equal((await erika.pedir(`/api/panel/servicios/${s.id}`, { metodo: 'PUT', datos: { ...s, precio } })).status, 200);
+  }
+  const cita = await erika.pedir('/api/panel/citas', { metodo: 'POST', datos: { servicios: [ids.semipermanente], colaboradora_id: ids.leidy, fecha: D, inicio: 600, nombre: 'Nomina Ficticia', celular: '3005551200', forzar: true } });
+  assert.equal(cita.status, 200, JSON.stringify(cita.cuerpo));
+  const id = cita.cuerpo.id;
+  const antes = (await erika.pedir(`/api/panel/citas/${id}`)).cuerpo;
+  // Otra cita justo después, para que no quepa un servicio largo
+  const otra = await erika.pedir('/api/panel/citas', { metodo: 'POST', datos: { servicios: [ids.semipermanente], colaboradora_id: ids.leidy, fecha: D, inicio: antes.fin, nombre: 'Siguiente Ficticia', celular: '3005551201', forzar: true } });
+  assert.equal(otra.status, 200);
+  // La clienta cambia de idea: forrado en vez de semipermanente → no cabe sin cruzarse con la siguiente
+  const choque = await leidy.pedir(`/api/panel/citas/${id}`, { metodo: 'PATCH', datos: { accion: 'servicios', lineas: [{ servicio_id: ids.forrado }] } });
+  assert.equal(choque.status, 409, 'nunca se cruza con otra cita');
+  // Sin alargar la cita sí se guarda
+  const cambio = await leidy.pedir(`/api/panel/citas/${id}`, { metodo: 'PATCH', datos: { accion: 'servicios', ajustar_hora: false, lineas: [{ servicio_id: ids.forrado }] } });
+  assert.equal(cambio.status, 200, JSON.stringify(cambio.cuerpo));
+  assert.equal(cambio.cuerpo.precio_total, 80000);
+  assert.equal(cambio.cuerpo.fin, antes.fin);
+  // Una chica no puede cambiar precios del catálogo (se ignora) ni tocar citas de otra
+  const conPrecio = await leidy.pedir(`/api/panel/citas/${id}`, { metodo: 'PATCH', datos: { accion: 'servicios', ajustar_hora: false, lineas: [{ servicio_id: ids.forrado, precio: 1000 }] } });
+  assert.equal(conPrecio.cuerpo.precio_total, 80000, 'la chica no cambia el precio del catálogo');
+  const karla = cliente(base);
+  await karla.pedir('/api/auth/login', { metodo: 'POST', datos: { id: ids.karla, pin: '135792' } });
+  assert.equal((await karla.pedir(`/api/panel/citas/${id}`, { metodo: 'PATCH', datos: { accion: 'servicios', lineas: [{ servicio_id: ids.forrado }] } })).status, 403);
+  // Cobra lo que había, y en el momento la clienta pide un adicional de 15.000 (10 min)
+  const cobro = await leidy.pedir(`/api/panel/citas/${id}/pagos`, { metodo: 'POST', datos: { monto: 80000, metodo: 'efectivo', propina: 2000 } });
+  assert.equal(cobro.cuerpo.comision, 32000);
+  const adic = await leidy.pedir(`/api/panel/citas/${id}`, { metodo: 'PATCH', datos: { accion: 'servicios', ajustar_hora: false, lineas: [{ servicio_id: ids.forrado }, { nombre: 'Diseño en 2 uñas', precio: 15000, duracion: 10 }] } });
+  assert.equal(adic.status, 200, JSON.stringify(adic.cuerpo));
+  assert.equal(adic.cuerpo.precio_total, 95000);
+  assert.equal(adic.cuerpo.falta, 15000, 'avisa lo que falta por cobrar');
+  await leidy.pedir(`/api/panel/citas/${id}/pagos`, { metodo: 'POST', datos: { monto: 15000, metodo: 'nequi' } });
+  // Erika le da un precio especial al forrado (descuento a 70.000)
+  const esp = await erika.pedir(`/api/panel/citas/${id}`, { metodo: 'PATCH', datos: { accion: 'servicios', ajustar_hora: false, lineas: [{ servicio_id: ids.forrado, precio: 70000 }, { nombre: 'Diseño en 2 uñas', precio: 15000, duracion: 10 }] } });
+  assert.equal(esp.cuerpo.precio_total, 85000);
+  const det = (await erika.pedir(`/api/panel/citas/${id}`)).cuerpo;
+  assert.ok(det.registro.some((r) => r.accion === 'servicios'), 'queda en el historial de la cita');
+  // Nómina de la chica: 40 % de 95.000 cobrados = 38.000 + 2.000 de propina
+  let n = (await leidy.pedir(`/api/panel/nomina?desde=${D}&hasta=${D}`)).cuerpo;
+  assert.equal(n.propia, true);
+  assert.equal(n.chicas.length, 1, 'la chica solo se ve a sí misma');
+  assert.equal(n.chicas[0].generado, 95000);
+  assert.equal(n.chicas[0].comision, 38000);
+  assert.equal(n.chicas[0].a_pagar, 40000);
+  // Erika corrige la comisión del cobro grande a mano (30.000) y agrega bono, descuento y adelanto
+  const movs = (await erika.pedir(`/api/panel/nomina?desde=${D}&hasta=${D}&colaboradora=${ids.leidy}`)).cuerpo.movimientos;
+  const grande = movs.find((m) => m.monto === 80000);
+  assert.equal((await leidy.pedir(`/api/panel/cobros/${grande.id}`, { metodo: 'PUT', datos: { monto: 80000, metodo: 'efectivo', comision: 1 } })).status, 403, 'solo Erika corrige cobros');
+  const ed = await erika.pedir(`/api/panel/cobros/${grande.id}`, { metodo: 'PUT', datos: { monto: 80000, propina: 2000, metodo: 'efectivo', comision: 30000 } });
+  assert.equal(ed.status, 200, JSON.stringify(ed.cuerpo));
+  // Recalcular el mes no pisa la comisión puesta a mano
+  await erika.pedir('/api/panel/comisiones/recalcular', { metodo: 'POST', datos: { desde: D, hasta: D } });
+  for (const [tipo, monto] of [['bono', 20000], ['descuento', 5000], ['adelanto', 10000]]) {
+    assert.equal((await erika.pedir('/api/panel/nomina/ajustes', { metodo: 'POST', datos: { colaboradora_id: ids.leidy, tipo, concepto: `Prueba ${tipo}`, monto, fecha: D } })).status, 200);
+  }
+  assert.equal((await leidy.pedir('/api/panel/nomina/ajustes', { metodo: 'POST', datos: { colaboradora_id: ids.leidy, tipo: 'bono', concepto: 'Yo misma', monto: 99999 } })).status, 403);
+  n = (await erika.pedir(`/api/panel/nomina?desde=${D}&hasta=${D}`)).cuerpo;
+  const L = n.chicas.find((c) => c.colaboradora_id === ids.leidy);
+  assert.equal(L.comision, 30000 + 6000, 'la puesta a mano + 40 % del adicional');
+  assert.equal(L.a_pagar, 36000 + 2000 + 20000 - 5000 - 10000);
+  assert.ok(n.chicas.length >= 2, 'Erika ve a todo el equipo');
+  // Pago de la semana
+  const pago = await erika.pedir('/api/panel/nomina/pagos', { metodo: 'POST', datos: { colaboradora_id: ids.leidy, desde: D, hasta: D, monto: 30000, metodo: 'nequi' } });
+  assert.equal(pago.status, 200);
+  n = (await leidy.pedir(`/api/panel/nomina?desde=${D}&hasta=${D}`)).cuerpo;
+  assert.equal(n.chicas[0].pagado, 30000);
+  assert.equal(n.chicas[0].pendiente, 43000 - 30000);
+  assert.equal(n.ajustes.length, 3, 'la chica ve sus bonos y descuentos');
+  // Cambiar la clienta de la cita (solo Erika) y notas de la clienta por la chica
+  assert.equal((await leidy.pedir(`/api/panel/citas/${id}`, { metodo: 'PATCH', datos: { accion: 'clienta', nombre: 'Otra Ficticia', celular: '3005551299' } })).status, 403);
+  assert.equal((await erika.pedir(`/api/panel/citas/${id}`, { metodo: 'PATCH', datos: { accion: 'clienta', nombre: 'Otra Ficticia', celular: '3005551299' } })).status, 200);
+  const nueva = (await erika.pedir(`/api/panel/citas/${id}`)).cuerpo;
+  assert.equal(nueva.clienta_nombre, 'Otra Ficticia');
+  assert.equal((await leidy.pedir(`/api/panel/clientas/${nueva.clienta_id}`, { metodo: 'PATCH', datos: { notas: 'x' } })).status, 403, 'sin el permiso de ver clientas no las edita');
+  const l = (await erika.pedir('/api/panel/arranque')).cuerpo.colaboradoras.find((c) => c.id === ids.leidy);
+  await erika.pedir(`/api/panel/colaboradoras/${ids.leidy}`, { metodo: 'PUT', datos: { ...l, permisos: { ...l.permisos, ver_clientas: true } } });
+  assert.equal((await leidy.pedir(`/api/panel/clientas/${nueva.clienta_id}`, { metodo: 'PATCH', datos: { preferencias: 'Tonos nude', notas: 'Alérgica al acetona' } })).status, 200);
+  await erika.pedir(`/api/panel/colaboradoras/${ids.leidy}`, { metodo: 'PUT', datos: l });
+  assert.equal((await karla.pedir(`/api/panel/clientas/${nueva.clienta_id}`, { metodo: 'PATCH', datos: { notas: 'x' } })).status, 403, 'solo quien la ha atendido');
+  assert.equal((await erika.pedir(`/api/panel/clientas/${nueva.clienta_id}`)).cuerpo.clienta.preferencias, 'Tonos nude');
+});
+
 test('sincronización: un cobro o una venta se ven en los demás dispositivos (también de la misma persona)', async () => {
   const celularErika = cliente(base);
   await celularErika.pedir('/api/auth/login', { metodo: 'POST', datos: { id: ids.erika, pin: '246813' } });

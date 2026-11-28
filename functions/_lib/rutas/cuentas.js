@@ -5,7 +5,7 @@ import { falla } from '../http.js';
 import * as v from '../validar.js';
 import { puede } from '../auth.js';
 import { ahoraBogota, difDias, sumarDias } from '../tiempo.js';
-import { repartir, pctDe, tablaComisiones, resumir, gastosHormiga, lunesDe } from '../cuentas.js';
+import { repartir, pctDe, tablaComisiones, resumir, gastosHormiga, lunesDe, liquidar, calcularComision, TIPOS_AJUSTE } from '../cuentas.js';
 import { leerAjustes } from '../reservas.js';
 
 export const METODOS_PAGO = ['efectivo', 'nequi', 'daviplata', 'tarjeta', 'transferencia', 'otro'];
@@ -13,6 +13,20 @@ const COLOR = /^#[0-9a-fA-F]{6}$/;
 const quien = (s) => `${s.nombre} (#${s.id})`;
 const pesos = (x, campo, opc = {}) => v.entero(Number(x), campo, { min: 0, max: 100_000_000, ...opc });
 const marcar = (db, s, accion, detalle = '') => db.prepare('INSERT INTO registro (quien, accion, cita_id, detalle) VALUES (?, ?, NULL, ?)').bind(quien(s), accion, detalle);
+
+/** Vuelve a calcular la comisión de los cobros de una cita (p. ej. después de cambiarle los servicios). Respeta las puestas a mano. */
+export async function recalcularComisionesCita(db, citaId) {
+  const [pg, ln, ci] = await db.batch([
+    db.prepare('SELECT id, monto, colaboradora_id FROM pagos WHERE cita_id = ? AND comision_manual = 0').bind(citaId),
+    db.prepare('SELECT servicio_id, nombre, precio FROM cita_servicios WHERE cita_id = ? ORDER BY orden').bind(citaId),
+    db.prepare('SELECT colaboradora_id FROM citas WHERE id = ?').bind(citaId),
+  ]);
+  if (!pg.results.length) return;
+  const tabla = await cargarTablaComisiones(db);
+  const colab = ci.results[0]?.colaboradora_id;
+  await db.batch(pg.results.map((p) => db.prepare('UPDATE pagos SET comision = ? WHERE id = ?')
+    .bind(calcularComision(tabla, p.colaboradora_id ?? colab, p.monto, ln.results), p.id)));
+}
 
 export async function cargarTablaComisiones(db) {
   const [c, s] = await db.batch([
@@ -38,12 +52,12 @@ export async function partesDeIngresos(db, desde, hasta, colab = null) {
   const fV = colab ? 'AND v.colaboradora_id = ?' : '';
   const b = colab ? [colab] : [];
   const [pagos, lineas, ventas, serv] = await db.batch([
-    db.prepare(`SELECT p.id, p.fecha, p.monto, p.propina, p.metodo, p.comision, p.cita_id, COALESCE(p.colaboradora_id, c.colaboradora_id) AS colaboradora_id,
+    db.prepare(`SELECT p.id, p.fecha, p.monto, p.propina, p.metodo, p.comision, p.comision_manual, p.nota, p.cita_id, COALESCE(p.colaboradora_id, c.colaboradora_id) AS colaboradora_id,
                        cl.nombre AS clienta FROM pagos p JOIN citas c ON c.id = p.cita_id JOIN clientas cl ON cl.id = c.clienta_id
                  WHERE p.fecha BETWEEN ? AND ? ${fP} ORDER BY p.fecha, p.id`).bind(desde, hasta, ...b),
     db.prepare(`SELECT cs.cita_id, cs.servicio_id, cs.nombre, cs.precio FROM cita_servicios cs
                  WHERE cs.cita_id IN (SELECT p.cita_id FROM pagos p JOIN citas c ON c.id = p.cita_id WHERE p.fecha BETWEEN ? AND ? ${fP}) ORDER BY cs.cita_id, cs.orden`).bind(desde, hasta, ...b),
-    db.prepare(`SELECT v.id, v.fecha, v.concepto, v.servicio_id, v.colaboradora_id, v.monto, v.propina, v.metodo, v.comision, v.costo,
+    db.prepare(`SELECT v.id, v.fecha, v.concepto, v.servicio_id, v.colaboradora_id, v.monto, v.propina, v.metodo, v.comision, v.comision_manual, v.nota, v.costo,
                        cl.nombre AS clienta FROM ventas v LEFT JOIN clientas cl ON cl.id = v.clienta_id
                  WHERE v.fecha BETWEEN ? AND ? ${fV} ORDER BY v.fecha, v.id`).bind(desde, hasta, ...b),
     db.prepare('SELECT id, nombre, costo FROM servicios'),
@@ -70,7 +84,7 @@ export async function partesDeIngresos(db, desde, hasta, colab = null) {
       });
     });
     movimientos.push({ tipo: 'cobro', id: p.id, cita_id: p.cita_id, fecha: p.fecha, concepto: reparto.map((r) => r.nombre).join(' + '), clienta: p.clienta,
-      colaboradora_id: p.colaboradora_id, monto: p.monto, propina: p.propina, metodo: p.metodo, comision: total });
+      colaboradora_id: p.colaboradora_id, monto: p.monto, propina: p.propina, metodo: p.metodo, comision: total, manual: !!p.comision_manual, nota: p.nota || '' });
   }
   for (const x of ventas.results) {
     const com = x.comision ?? Math.round((x.monto * pctDe(tabla, x.colaboradora_id, x.servicio_id)) / 100);
@@ -79,7 +93,7 @@ export async function partesDeIngresos(db, desde, hasta, colab = null) {
       costo: x.costo || (x.servicio_id != null ? costoDe.get(x.servicio_id) || 0 : 0), propina: x.propina, metodo: x.metodo, ticket: 'v' + x.id,
     });
     movimientos.push({ tipo: 'venta', id: x.id, fecha: x.fecha, concepto: x.concepto, clienta: x.clienta || '', colaboradora_id: x.colaboradora_id,
-      monto: x.monto, propina: x.propina, metodo: x.metodo, comision: com });
+      monto: x.monto, propina: x.propina, metodo: x.metodo, comision: com, manual: !!x.comision_manual, nota: x.nota || '' });
   }
   movimientos.sort((a, b) => (b.fecha.localeCompare(a.fecha)) || (b.id - a.id));
   return { partes, movimientos };
@@ -176,6 +190,131 @@ export function rutasCuentas(r) {
     return { ok: true };
   });
 
+  // ---------- corregir un cobro o una venta (Erika) ----------
+  // Valor, propina, método y comisión. La comisión vacía vuelve a ser automática (según los %).
+  function comisionPedida(body) {
+    if (body.comision === '' || body.comision == null) return null;
+    return pesos(body.comision, 'comisión');
+  }
+  r.put('/api/panel/cobros/:id', 'propietaria', async ({ db, sesion, params, body }) => {
+    const id = v.entero(Number(params.id), 'cobro', { min: 1 });
+    const p = await db.prepare('SELECT p.id, p.cita_id, COALESCE(p.colaboradora_id, c.colaboradora_id) AS colaboradora_id FROM pagos p JOIN citas c ON c.id = p.cita_id WHERE p.id = ?').bind(id).first();
+    if (!p) falla(404, 'El cobro no existe.');
+    const monto = pesos(body.monto, 'valor');
+    const propina = pesos(body.propina || 0, 'propina');
+    if (!METODOS_PAGO.includes(body.metodo)) falla(400, 'Elige el método de pago.');
+    let comision = comisionPedida(body);
+    const manual = comision != null;
+    if (!manual) {
+      const { results } = await db.prepare('SELECT servicio_id, nombre, precio FROM cita_servicios WHERE cita_id = ? ORDER BY orden').bind(p.cita_id).all();
+      comision = calcularComision(await cargarTablaComisiones(db), p.colaboradora_id, monto, results);
+    }
+    await db.batch([
+      db.prepare('UPDATE pagos SET monto = ?, propina = ?, metodo = ?, comision = ?, comision_manual = ?, nota = ? WHERE id = ?')
+        .bind(monto, propina, body.metodo, comision, manual ? 1 : 0, v.texto(body.nota, 'nota', { max: 200, opcional: true }), id),
+      db.prepare(`INSERT INTO registro (quien, accion, cita_id, detalle) VALUES (?, 'cobro_editado', ?, ?)`).bind(quien(sesion), p.cita_id, `${monto} ${body.metodo} comisión ${comision}${manual ? ' (a mano)' : ''}`),
+    ]);
+    return { ok: true, comision };
+  });
+
+  r.put('/api/panel/ventas/:id', 'propietaria', async ({ db, sesion, params, body }) => {
+    const id = v.entero(Number(params.id), 'venta', { min: 1 });
+    const x = await db.prepare('SELECT id, servicio_id, colaboradora_id FROM ventas WHERE id = ?').bind(id).first();
+    if (!x) falla(404, 'La venta no existe.');
+    const colab = body.colaboradora_id === undefined ? x.colaboradora_id : (body.colaboradora_id ? v.entero(Number(body.colaboradora_id), 'colaboradora', { min: 1 }) : null);
+    const monto = pesos(body.monto, 'valor');
+    const propina = pesos(body.propina || 0, 'propina');
+    if (!METODOS_PAGO.includes(body.metodo)) falla(400, 'Elige el método de pago.');
+    let comision = comisionPedida(body);
+    const manual = comision != null;
+    if (!manual) comision = colab ? Math.round((monto * pctDe(await cargarTablaComisiones(db), colab, x.servicio_id)) / 100) : 0;
+    await db.batch([
+      db.prepare('UPDATE ventas SET concepto = ?, colaboradora_id = ?, monto = ?, propina = ?, metodo = ?, comision = ?, comision_manual = ?, nota = ? WHERE id = ?')
+        .bind(v.texto(body.concepto, 'concepto', { min: 2, max: 120 }), colab, monto, propina, body.metodo, comision, manual ? 1 : 0, v.texto(body.nota, 'nota', { max: 200, opcional: true }), id),
+      marcar(db, sesion, 'venta_editada', `${id} ${monto}`),
+    ]);
+    return { ok: true, comision };
+  });
+
+  // ---------- nómina del equipo ----------
+  // Erika ve a todas las chicas; cada chica, solo la suya. Mismo periodo que el resto de Cuentas.
+  r.get('/api/panel/nomina', 'sesion', async ({ db, sesion, q }) => {
+    const hoy = ahoraBogota().fecha;
+    const { desde, hasta } = rango(q, hoy);
+    const colab = sesion.esPropietaria ? (q.get('colaboradora') ? v.entero(Number(q.get('colaboradora')), 'colaboradora', { min: 1 }) : null) : sesion.id;
+    const fC = colab ? 'AND colaboradora_id = ?' : '';
+    const b = colab ? [colab] : [];
+    const [{ partes, movimientos }, aj, pg, co] = await Promise.all([
+      partesDeIngresos(db, desde, hasta, colab),
+      db.prepare(`SELECT id, colaboradora_id, fecha, tipo, concepto, monto FROM nomina_ajustes WHERE fecha BETWEEN ? AND ? ${fC} ORDER BY fecha DESC, id DESC`).bind(desde, hasta, ...b).all(),
+      // Pagos cuyo periodo se cruza con el que se está viendo; "pagado" suma solo los que caben completos en él.
+      db.prepare(`SELECT id, colaboradora_id, desde, hasta, fecha, monto, metodo, nota FROM nomina_pagos WHERE desde <= ? AND hasta >= ? ${fC} ORDER BY fecha DESC, id DESC`).bind(hasta, desde, ...b).all(),
+      db.prepare('SELECT id, nombre, color, foto, comision_pct, activa, agenda FROM colaboradoras ORDER BY orden, nombre').all(),
+    ]);
+    const dentro = pg.results.filter((p) => p.desde >= desde && p.hasta <= hasta);
+    const lista = colab ? co.results.filter((c) => c.id === colab) : co.results.filter((c) => c.activa && c.agenda);
+    const datos = new Map(co.results.map((c) => [c.id, c]));
+    const chicas = liquidar(partes, aj.results, dentro, lista.map((c) => c.id))
+      .filter((x) => !colab || x.colaboradora_id === colab)
+      .map((x) => ({
+        ...x, nombre: datos.get(x.colaboradora_id)?.nombre || 'Sin asignar', color: datos.get(x.colaboradora_id)?.color || '#A98BBE',
+        foto: datos.get(x.colaboradora_id)?.foto || '', comision_pct: datos.get(x.colaboradora_id)?.comision_pct ?? 0,
+      }));
+    const total = (k) => chicas.reduce((a, c) => a + c[k], 0);
+    return {
+      desde, hasta, hoy, propia: !sesion.esPropietaria, chicas,
+      totales: { generado: total('generado'), a_pagar: total('a_pagar'), pagado: total('pagado'), pendiente: total('pendiente'), le_deja_al_spa: total('le_deja_al_spa') },
+      ajustes: aj.results, pagos: pg.results,
+      movimientos: colab ? movimientos.slice(0, 300) : [],
+    };
+  });
+
+  r.post('/api/panel/nomina/ajustes', 'propietaria', async ({ db, sesion, body }) => {
+    const colab = v.entero(Number(body.colaboradora_id), 'colaboradora', { min: 1 });
+    if (!(body.tipo in TIPOS_AJUSTE)) falla(400, 'Elige si es bono, descuento o adelanto.');
+    const f = await db.prepare(`INSERT INTO nomina_ajustes (colaboradora_id, fecha, tipo, concepto, monto, registrado_por)
+                                SELECT id, ?, ?, ?, ?, ? FROM colaboradoras WHERE id = ? RETURNING id`)
+      .bind(body.fecha ? v.fecha(body.fecha) : ahoraBogota().fecha, body.tipo, v.texto(body.concepto, 'concepto', { min: 2, max: 120 }),
+        pesos(body.monto, 'valor', { min: 1 }), sesion.id, colab).first();
+    if (!f) falla(404, 'La colaboradora no existe.');
+    await marcar(db, sesion, 'nomina', `${body.tipo} ${body.monto} colab ${colab}`).run();
+    return { id: f.id };
+  });
+  r.put('/api/panel/nomina/ajustes/:id', 'propietaria', async ({ db, sesion, params, body }) => {
+    const id = v.entero(Number(params.id), 'ajuste', { min: 1 });
+    if (!(body.tipo in TIPOS_AJUSTE)) falla(400, 'Elige si es bono, descuento o adelanto.');
+    await db.batch([
+      db.prepare('UPDATE nomina_ajustes SET fecha = ?, tipo = ?, concepto = ?, monto = ? WHERE id = ?')
+        .bind(v.fecha(body.fecha), body.tipo, v.texto(body.concepto, 'concepto', { min: 2, max: 120 }), pesos(body.monto, 'valor', { min: 1 }), id),
+      marcar(db, sesion, 'nomina', `ajuste ${id}`),
+    ]);
+    return { ok: true };
+  });
+  r.delete('/api/panel/nomina/ajustes/:id', 'propietaria', async ({ db, sesion, params }) => {
+    const id = v.entero(Number(params.id), 'ajuste', { min: 1 });
+    await db.batch([db.prepare('DELETE FROM nomina_ajustes WHERE id = ?').bind(id), marcar(db, sesion, 'nomina', `ajuste borrado ${id}`)]);
+    return { ok: true };
+  });
+
+  r.post('/api/panel/nomina/pagos', 'propietaria', async ({ db, sesion, body }) => {
+    const colab = v.entero(Number(body.colaboradora_id), 'colaboradora', { min: 1 });
+    const desde = v.fecha(body.desde, 'desde'), hasta = v.fecha(body.hasta, 'hasta');
+    if (desde > hasta) falla(400, 'El periodo está al revés.');
+    const metodo = METODOS_PAGO.includes(body.metodo) ? body.metodo : 'efectivo';
+    const f = await db.prepare(`INSERT INTO nomina_pagos (colaboradora_id, desde, hasta, fecha, monto, metodo, nota, registrado_por)
+                                SELECT id, ?, ?, ?, ?, ?, ?, ? FROM colaboradoras WHERE id = ? RETURNING id`)
+      .bind(desde, hasta, body.fecha ? v.fecha(body.fecha) : ahoraBogota().fecha, pesos(body.monto, 'valor', { min: 1 }), metodo,
+        v.texto(body.nota, 'nota', { max: 200, opcional: true }), sesion.id, colab).first();
+    if (!f) falla(404, 'La colaboradora no existe.');
+    await marcar(db, sesion, 'nomina', `pago ${body.monto} colab ${colab}`).run();
+    return { id: f.id };
+  });
+  r.delete('/api/panel/nomina/pagos/:id', 'propietaria', async ({ db, sesion, params }) => {
+    const id = v.entero(Number(params.id), 'pago', { min: 1 });
+    await db.batch([db.prepare('DELETE FROM nomina_pagos WHERE id = ?').bind(id), marcar(db, sesion, 'nomina', `pago borrado ${id}`)]);
+    return { ok: true };
+  });
+
   // ---------- comisiones (Erika) ----------
   r.get('/api/panel/comisiones', 'propietaria', async ({ db }) => {
     const [c, s] = await db.batch([
@@ -204,8 +343,8 @@ export function rutasCuentas(r) {
   r.post('/api/panel/comisiones/recalcular', 'propietaria', async ({ db, sesion, body }) => {
     const desde = v.fecha(body.desde, 'desde'), hasta = v.fecha(body.hasta, 'hasta');
     await db.batch([
-      db.prepare('UPDATE pagos SET comision = NULL WHERE fecha BETWEEN ? AND ?').bind(desde, hasta),
-      db.prepare('UPDATE ventas SET comision = NULL WHERE fecha BETWEEN ? AND ?').bind(desde, hasta),
+      db.prepare('UPDATE pagos SET comision = NULL WHERE fecha BETWEEN ? AND ? AND comision_manual = 0').bind(desde, hasta),
+      db.prepare('UPDATE ventas SET comision = NULL WHERE fecha BETWEEN ? AND ? AND comision_manual = 0').bind(desde, hasta),
       marcar(db, sesion, 'comisiones', `recalcular ${desde} ${hasta}`),
     ]);
     return { ok: true };

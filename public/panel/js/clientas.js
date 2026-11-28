@@ -1,7 +1,7 @@
 // Clientas: búsqueda, historial y notas.
-import { api, html, crudo, pintar, $, $$, toast, ocupado, abrirHoja, cerrarHoja, confirmar, hora, dinero, fechaCorta, celularBonito, inicial, ICONOS } from '/app-citas/js/util.js?v=ebff92790b';
-import { esDuena, puede } from './estado.js?v=ebff92790b';
-import { nuevaCita, pastillaEstado } from './citas.js?v=ebff92790b';
+import { api, html, crudo, pintar, $, $$, toast, ocupado, abrirHoja, cerrarHoja, confirmar, hora, dinero, fechaCorta, celularBonito, inicial, ICONOS } from '/app-citas/js/util.js?v=2b5c668f6a';
+import { esDuena, puede } from './estado.js?v=2b5c668f6a';
+import { nuevaCita, pastillaEstado } from './citas.js?v=2b5c668f6a';
 
 let pagina = 0, texto = '', filtroEtiqueta = 0;
 let ETIQUETAS = [];
@@ -96,7 +96,14 @@ async function verClienta(id) {
         <label class="campo"><span>Notas internas (alergias, gustos…)</span><textarea name="notas" maxlength="1000">${c.notas}</textarea></label>
         <button class="btn sec bloque" id="guardarClienta">Guardar cambios</button>
         <button type="button" class="btn ghost bloque" id="borrarClienta">Eliminar clienta</button>
-      </form>` : (c.notas ? html`<p class="aviso info espacio-arriba">${c.notas}</p>` : '')}
+      </form>` : html`
+      <form id="formClientaChica" class="espacio-arriba">
+        <label class="campo"><span>Preferencias (colores, forma, largo…)</span><input name="preferencias" maxlength="500" value="${c.preferencias || ''}"></label>
+        <label class="campo"><span>Cumpleaños</span><input name="cumpleanos" type="date" value="${c.cumpleanos ? `2000-${c.cumpleanos}` : ''}" min="1930-01-01" max="2030-12-31"></label>
+        <label class="campo"><span>Notas (alergias, gustos…)</span><textarea name="notas" maxlength="1000">${c.notas}</textarea></label>
+        <button class="btn sec bloque" id="guardarClientaChica">Guardar notas</button>
+        <p class="muted small">El nombre y el celular los cambia Erika.</p>
+      </form>`}
     ${puede('gestionar_citas') ? html`<button class="btn bloque espacio-arriba" id="citaClienta">${crudo(ICONOS.mas)} Nueva cita para ${c.nombre.split(' ')[0]}</button>` : ''}
     <h3 class="espacio-arriba">Historial</h3>
     <div class="historial">${d.citas.length ? d.citas.map((x) => html`
@@ -110,6 +117,15 @@ async function verClienta(id) {
         toast('Clienta actualizada', 'ok');
         cerrarHoja();
         cargar(true);
+      } catch (x) { toast(x.message, 'error'); }
+    });
+  });
+  $('#formClientaChica', h)?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    ocupado($('#guardarClientaChica', h), async () => {
+      try {
+        await api(`/api/panel/clientas/${c.id}`, { metodo: 'PATCH', datos: Object.fromEntries(new FormData(e.target)) });
+        toast('Notas guardadas', 'ok');
       } catch (x) { toast(x.message, 'error'); }
     });
   });

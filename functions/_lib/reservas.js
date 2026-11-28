@@ -122,7 +122,7 @@ export async function clientaPorCelular(db, nombre, celular) {
   return f.id;
 }
 
-function sentenciaSlots(db, colaboradoraId, fecha, inicio, fin, whereCita, ...bind) {
+export function sentenciaSlots(db, colaboradoraId, fecha, inicio, fin, whereCita, ...bind) {
   return db.prepare(
     `WITH RECURSIVE m(x) AS (SELECT ?1 UNION ALL SELECT x + 5 FROM m WHERE x + 5 < ?2)
      INSERT INTO cita_slots (colaboradora_id, fecha, minuto, cita_id)
@@ -130,7 +130,7 @@ function sentenciaSlots(db, colaboradoraId, fecha, inicio, fin, whereCita, ...bi
   ).bind(inicio, fin, colaboradoraId, fecha, ...bind);
 }
 
-function esChoque(e) {
+export function esChoque(e) {
   return /UNIQUE constraint failed: cita_slots|SQLITE_CONSTRAINT/i.test(String(e?.message || e) + String(e?.cause?.message || ''));
 }
 
