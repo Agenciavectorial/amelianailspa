@@ -613,6 +613,39 @@ test('fidelización: todos los cumpleaños (el más próximo primero) y la lista
   assert.ok(rec.proxima);
 });
 
+test('préstamos al equipo: la cuota se descuenta cada sábado de lo que se le paga, y lo ya descontado se respeta al cambiarlo', async () => {
+  const karla = cliente(base);
+  await karla.pedir('/api/auth/login', { metodo: 'POST', datos: { id: ids.karla, pin: '135792' } });
+  assert.equal((await karla.pedir('/api/panel/prestamos', { metodo: 'POST', datos: { colaboradora_id: ids.karla, total: 1, cuota: 1 } })).status, 403, 'solo Erika presta');
+  // Préstamo de 100.000 a 30.000 por sábado desde el 2 de enero de 2026 (viernes): sábados 3, 10, 17 y 24 (este de 10.000)
+  const p = await erika.pedir('/api/panel/prestamos', { metodo: 'POST', datos: { colaboradora_id: ids.karla, concepto: 'Préstamo celular', total: 100000, cuota: 30000, inicio: '2026-01-02' } });
+  assert.equal(p.status, 200, JSON.stringify(p.cuerpo));
+  assert.equal(p.cuerpo.primer_sabado, '2026-01-03');
+  const sem = (await erika.pedir(`/api/panel/nomina?desde=2026-01-05&hasta=2026-01-11&colaboradora=${ids.karla}`)).cuerpo.chicas[0];
+  assert.equal(sem.prestamos, 30000, 'una cuota en la semana');
+  const ene = (await karla.pedir('/api/panel/nomina?desde=2026-01-01&hasta=2026-01-31')).cuerpo;
+  assert.equal(ene.chicas[0].prestamos, 100000, 'las 4 cuotas del mes, la última por lo que faltaba');
+  assert.ok(ene.ajustes.some((a) => a.tipo === 'prestamo' && /cuota 4 de 4/.test(a.concepto)), 'la chica ve sus cuotas');
+  const lista = (await karla.pedir('/api/panel/prestamos')).cuerpo.prestamos;
+  assert.ok(lista.every((x) => x.colaboradora_id === ids.karla));
+  const est = lista.find((x) => x.id === p.cuerpo.id);
+  assert.equal(est.terminado, true);
+  assert.equal(est.saldo, 0);
+  // Préstamo en curso: cambiar la cuota no reescribe lo ya descontado
+  const q = await erika.pedir('/api/panel/prestamos', { metodo: 'POST', datos: { colaboradora_id: ids.karla, total: 5000000, cuota: 50000, inicio: '2026-10-01' } });
+  const antes = (await erika.pedir('/api/panel/prestamos')).cuerpo.prestamos.find((x) => x.id === q.cuerpo.id);
+  assert.ok(antes.descontado > 0);
+  assert.equal((await erika.pedir(`/api/panel/prestamos/${q.cuerpo.id}`, { metodo: 'PUT', datos: { total: 5000000, cuota: 100000, concepto: 'Préstamo' } })).status, 200);
+  const todos = (await erika.pedir('/api/panel/prestamos')).cuerpo.prestamos.filter((x) => x.colaboradora_id === ids.karla);
+  const viejo = todos.find((x) => x.id === q.cuerpo.id), sigue = todos.find((x) => x.id > q.cuerpo.id);
+  assert.equal(viejo.total, antes.descontado, 'el viejo se cierra en lo descontado');
+  assert.equal(sigue.total, 5000000 - antes.descontado, 'el saldo sigue');
+  assert.equal(sigue.cuota, 100000, 'con la cuota nueva');
+  // Ya pagó todo: deja de descontar
+  assert.equal((await erika.pedir(`/api/panel/prestamos/${sigue.id}`, { metodo: 'PUT', datos: { accion: 'saldar' } })).status, 200);
+  assert.equal((await erika.pedir('/api/panel/prestamos')).cuerpo.prestamos.some((x) => x.id === sigue.id && !x.terminado), false);
+});
+
 test('sincronización: un cobro o una venta se ven en los demás dispositivos (también de la misma persona)', async () => {
   const celularErika = cliente(base);
   await celularErika.pedir('/api/auth/login', { metodo: 'POST', datos: { id: ids.erika, pin: '246813' } });

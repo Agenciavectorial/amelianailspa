@@ -5,7 +5,7 @@ import { falla } from '../http.js';
 import * as v from '../validar.js';
 import { puede } from '../auth.js';
 import { ahoraBogota, difDias, sumarDias, diaSemana } from '../tiempo.js';
-import { repartir, pctDe, tablaComisiones, resumir, gastosHormiga, lunesDe, liquidar, calcularComision, TIPOS_AJUSTE } from '../cuentas.js';
+import { repartir, pctDe, tablaComisiones, resumir, gastosHormiga, lunesDe, liquidar, calcularComision, TIPOS_AJUSTE, cuotasPrestamo, estadoPrestamo, primerSabado } from '../cuentas.js';
 import { leerAjustes } from '../reservas.js';
 
 export const METODOS_PAGO = ['efectivo', 'nequi', 'daviplata', 'tarjeta', 'transferencia', 'otro'];
@@ -258,14 +258,22 @@ export function rutasCuentas(r) {
     const colab = sesion.esPropietaria ? (q.get('colaboradora') ? v.entero(Number(q.get('colaboradora')), 'colaboradora', { min: 1 }) : null) : sesion.id;
     const fC = colab ? 'AND colaboradora_id = ?' : '';
     const b = colab ? [colab] : [];
-    const [{ partes, movimientos }, aj, pg, co] = await Promise.all([
+    const [{ partes, movimientos }, aj, pg, co, pr] = await Promise.all([
       partesDeIngresos(db, desde, hasta, colab),
       db.prepare(`SELECT id, colaboradora_id, fecha, tipo, concepto, monto FROM nomina_ajustes WHERE fecha BETWEEN ? AND ? ${fC} ORDER BY fecha DESC, id DESC`).bind(desde, hasta, ...b).all(),
       // Pagos cuyo periodo se cruza con el que se está viendo; "pagado" suma solo los que caben completos en él.
       db.prepare(`SELECT id, colaboradora_id, desde, hasta, fecha, monto, metodo, nota FROM nomina_pagos WHERE desde <= ? AND hasta >= ? ${fC} ORDER BY fecha DESC, id DESC`).bind(hasta, desde, ...b).all(),
       db.prepare('SELECT id, nombre, color, foto, comision_pct, activa, agenda FROM colaboradoras ORDER BY orden, nombre').all(),
+      db.prepare(`SELECT id, colaboradora_id, concepto, total, cuota, inicio FROM prestamos_equipo WHERE 1 = 1 ${fC}`).bind(...b).all(),
     ]);
     const dentro = pg.results.filter((p) => p.desde >= desde && p.hasta <= hasta);
+    // Cuotas de préstamos que caen (los sábados) en el periodo: se restan como un ajuste más.
+    const cuotas = pr.results.flatMap((p) => cuotasPrestamo(p, desde, hasta).map((c) => ({
+      id: 'p' + p.id + '-' + c.numero, prestamo_id: p.id, colaboradora_id: p.colaboradora_id, fecha: c.fecha, tipo: 'prestamo',
+      concepto: `${p.concepto} · cuota ${c.numero} de ${Math.ceil(p.total / p.cuota)}`, monto: c.monto,
+    })));
+    aj.results.push(...cuotas);
+    aj.results.sort((x, y) => y.fecha.localeCompare(x.fecha));
     const lista = colab ? co.results.filter((c) => c.id === colab) : co.results.filter((c) => c.activa && c.agenda);
     const datos = new Map(co.results.map((c) => [c.id, c]));
     const chicas = liquidar(partes, aj.results, dentro, lista.map((c) => c.id))
@@ -326,6 +334,75 @@ export function rutasCuentas(r) {
   r.delete('/api/panel/nomina/pagos/:id', 'propietaria', async ({ db, sesion, params }) => {
     const id = v.entero(Number(params.id), 'pago', { min: 1 });
     await db.batch([db.prepare('DELETE FROM nomina_pagos WHERE id = ?').bind(id), marcar(db, sesion, 'nomina', `pago borrado ${id}`)]);
+    return { ok: true };
+  });
+
+  // ---------- préstamos al equipo (se descuentan cada sábado) ----------
+  const datosPrestamo = (body) => {
+    const total = pesos(body.total, 'valor del préstamo', { min: 1 });
+    const cuota = pesos(body.cuota, 'cuota de cada sábado', { min: 1 });
+    if (cuota > total) falla(400, 'La cuota no puede ser mayor que el préstamo.');
+    if (Math.ceil(total / cuota) > 520) falla(400, 'Con esa cuota tardaría más de 10 años: sube la cuota.');
+    return { total, cuota, concepto: v.texto(body.concepto || 'Préstamo', 'concepto', { min: 2, max: 80 }), nota: v.texto(body.nota, 'nota', { max: 200, opcional: true }) };
+  };
+  const conEstado = (p, hoy) => ({ ...p, ...estadoPrestamo(p, hoy) });
+
+  r.get('/api/panel/prestamos', 'sesion', async ({ db, sesion }) => {
+    const hoy = ahoraBogota().fecha;
+    const { results } = await db.prepare(
+      `SELECT p.*, co.nombre AS colaboradora, co.color FROM prestamos_equipo p JOIN colaboradoras co ON co.id = p.colaboradora_id
+        ${sesion.esPropietaria ? '' : 'WHERE p.colaboradora_id = ?'} ORDER BY p.id DESC`
+    ).bind(...(sesion.esPropietaria ? [] : [sesion.id])).all();
+    const lista = results.map((p) => conEstado(p, hoy));
+    return { prestamos: lista.sort((a, b) => a.terminado - b.terminado || b.id - a.id) };
+  });
+
+  r.post('/api/panel/prestamos', 'propietaria', async ({ db, sesion, body }) => {
+    const colab = v.entero(Number(body.colaboradora_id), 'colaboradora', { min: 1 });
+    const d = datosPrestamo(body);
+    const inicio = body.inicio ? v.fecha(body.inicio, 'desde') : ahoraBogota().fecha;
+    const f = await db.prepare(`INSERT INTO prestamos_equipo (colaboradora_id, concepto, total, cuota, inicio, nota, registrado_por)
+                                SELECT id, ?, ?, ?, ?, ?, ? FROM colaboradoras WHERE id = ? RETURNING id`)
+      .bind(d.concepto, d.total, d.cuota, inicio, d.nota, sesion.id, colab).first();
+    if (!f) falla(404, 'La colaboradora no existe.');
+    await marcar(db, sesion, 'nomina', `préstamo ${d.total} colab ${colab}`).run();
+    return { id: f.id, primer_sabado: primerSabado(inicio) };
+  });
+
+  // Cambiar el préstamo. Si ya se descontaron cuotas, lo descontado se respeta: el préstamo viejo se cierra ahí y el
+  // saldo sigue en uno nuevo desde el próximo sábado (así las semanas ya pagadas no cambian).
+  r.put('/api/panel/prestamos/:id', 'propietaria', async ({ db, sesion, params, body }) => {
+    const id = v.entero(Number(params.id), 'préstamo', { min: 1 });
+    const p = await db.prepare('SELECT * FROM prestamos_equipo WHERE id = ?').bind(id).first();
+    if (!p) falla(404, 'El préstamo no existe.');
+    const hoy = ahoraBogota().fecha;
+    const e = estadoPrestamo(p, hoy);
+    if (body.accion === 'saldar') {
+      // Lo que falta se da por pagado hoy (p. ej. la chica pagó en efectivo): ya no se descuentan más cuotas.
+      if (e.descontado === 0) await db.prepare('DELETE FROM prestamos_equipo WHERE id = ?').bind(id).run();
+      else await db.prepare('UPDATE prestamos_equipo SET total = ?, nota = ? WHERE id = ?').bind(e.descontado, `${p.nota}${p.nota ? ' · ' : ''}Saldado el ${hoy} (faltaban ${e.saldo})`.slice(0, 300), id).run();
+      await marcar(db, sesion, 'nomina', `préstamo ${id} saldado`).run();
+      return { ok: true };
+    }
+    const d = datosPrestamo(body);
+    const inicio = body.inicio ? v.fecha(body.inicio, 'desde') : p.inicio;
+    if (e.descontado === 0) {
+      await db.prepare('UPDATE prestamos_equipo SET concepto = ?, total = ?, cuota = ?, inicio = ?, nota = ? WHERE id = ?').bind(d.concepto, d.total, d.cuota, inicio, d.nota, id).run();
+    } else {
+      if (d.total <= e.descontado) falla(400, `Ya se le han descontado ${e.descontado}. El total no puede ser menor.`);
+      await db.batch([
+        db.prepare('UPDATE prestamos_equipo SET total = ? WHERE id = ?').bind(e.descontado, id),
+        db.prepare('INSERT INTO prestamos_equipo (colaboradora_id, concepto, total, cuota, inicio, nota, registrado_por) VALUES (?, ?, ?, ?, ?, ?, ?)')
+          .bind(p.colaboradora_id, d.concepto, d.total - e.descontado, Math.min(d.cuota, d.total - e.descontado), sumarDias(hoy, 1), d.nota || `Sigue del préstamo de ${p.total}`, sesion.id),
+      ]);
+    }
+    await marcar(db, sesion, 'nomina', `préstamo ${id} editado`).run();
+    return { ok: true };
+  });
+
+  r.delete('/api/panel/prestamos/:id', 'propietaria', async ({ db, sesion, params }) => {
+    const id = v.entero(Number(params.id), 'préstamo', { min: 1 });
+    await db.batch([db.prepare('DELETE FROM prestamos_equipo WHERE id = ?').bind(id), marcar(db, sesion, 'nomina', `préstamo borrado ${id}`)]);
     return { ok: true };
   });
 

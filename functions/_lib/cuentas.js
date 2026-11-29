@@ -121,7 +121,7 @@ export const TIPOS_AJUSTE = { bono: 1, descuento: -1, adelanto: -1 };
 /**
  * Nómina de cada chica en un periodo: lo que generó, su comisión, propinas, bonos, descuentos, adelantos,
  * lo ya pagado y lo que falta por pagar.
- *   a_pagar = comisión + propinas + bonos − descuentos − adelantos
+ *   a_pagar = comisión + propinas + bonos − descuentos − adelantos − cuotas de préstamos (los sábados)
  *   le_deja_al_spa = generado − comisión − costo de materiales
  * @param {{colaboradora_id, servicio_id, nombre, monto, comision, costo, propina, ticket}[]} partes
  * @param {{colaboradora_id, tipo, monto}[]} ajustes
@@ -134,7 +134,7 @@ export function liquidar(partes, ajustes = [], pagos = [], ids = []) {
     if (!m.has(id)) {
       m.set(id, {
         colaboradora_id: id, servicios: 0, clientas: new Set(), generado: 0, comision: 0, propinas: 0, costo: 0,
-        bonos: 0, descuentos: 0, adelantos: 0, pagado: 0, por_servicio: new Map(),
+        bonos: 0, descuentos: 0, adelantos: 0, prestamos: 0, pagado: 0, por_servicio: new Map(),
       });
     }
     return m.get(id);
@@ -155,17 +155,55 @@ export function liquidar(partes, ajustes = [], pagos = [], ids = []) {
     if (a.tipo === 'bono') x.bonos += a.monto;
     else if (a.tipo === 'descuento') x.descuentos += a.monto;
     else if (a.tipo === 'adelanto') x.adelantos += a.monto;
+    else if (a.tipo === 'prestamo') x.prestamos += a.monto;
   }
   for (const p of pagos) de(p.colaboradora_id).pagado += p.monto;
   return [...m.values()].map((x) => {
-    const a_pagar = x.comision + x.propinas + x.bonos - x.descuentos - x.adelantos;
+    const a_pagar = x.comision + x.propinas + x.bonos - x.descuentos - x.adelantos - x.prestamos;
     return {
       colaboradora_id: x.colaboradora_id, servicios: x.servicios, clientas: x.clientas.size, generado: x.generado,
       ticket_promedio: x.clientas.size ? Math.round(x.generado / x.clientas.size) : 0,
-      comision: x.comision, propinas: x.propinas, bonos: x.bonos, descuentos: x.descuentos, adelantos: x.adelantos,
+      comision: x.comision, propinas: x.propinas, bonos: x.bonos, descuentos: x.descuentos, adelantos: x.adelantos, prestamos: x.prestamos,
       a_pagar, pagado: x.pagado, pendiente: a_pagar - x.pagado,
       le_deja_al_spa: x.generado - x.comision - x.costo,
       por_servicio: [...x.por_servicio.values()].sort((a, b) => b.generado - a.generado),
     };
   }).sort((a, b) => b.generado - a.generado);
+}
+
+// ---------- préstamos al equipo: cuota fija cada sábado ----------
+const msDia = 864e5;
+const aFecha = (ms) => new Date(ms).toISOString().slice(0, 10);
+const deFecha = (f) => Date.parse(f + 'T12:00:00Z');
+
+/** Primer sábado en o después de una fecha. */
+export function primerSabado(fecha) {
+  const d = new Date(deFecha(fecha));
+  d.setUTCDate(d.getUTCDate() + ((6 - d.getUTCDay() + 7) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Cuotas de un préstamo que caen entre dos fechas (inclusive): [{fecha, monto, numero}].
+ * La última cuota es lo que falte para completar el total.
+ */
+export function cuotasPrestamo(p, desde, hasta) {
+  const inicio = primerSabado(p.inicio);
+  const n = Math.ceil(p.total / p.cuota);
+  const i0 = Math.max(0, Math.ceil((deFecha(desde) - deFecha(inicio)) / (7 * msDia)));
+  const i1 = Math.min(n - 1, Math.floor((deFecha(hasta) - deFecha(inicio)) / (7 * msDia)));
+  const out = [];
+  for (let i = i0; i <= i1; i++) {
+    out.push({ fecha: aFecha(deFecha(inicio) + i * 7 * msDia), monto: i === n - 1 ? p.total - p.cuota * (n - 1) : p.cuota, numero: i + 1 });
+  }
+  return out;
+}
+
+/** Estado de un préstamo a una fecha: lo descontado, el saldo, cuántas cuotas van y la próxima. */
+export function estadoPrestamo(p, hoy) {
+  const n = Math.ceil(p.total / p.cuota);
+  const hechas = cuotasPrestamo(p, p.inicio, hoy);
+  const descontado = hechas.reduce((a, c) => a + c.monto, 0);
+  const proxima = descontado < p.total ? cuotasPrestamo(p, aFecha(deFecha(hoy) + msDia), aFecha(deFecha(hoy) + 8 * msDia))[0] || null : null;
+  return { descontado, saldo: p.total - descontado, cuotas: n, cuotas_hechas: hechas.length, proxima, terminado: descontado >= p.total };
 }

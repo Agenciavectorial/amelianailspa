@@ -3,8 +3,8 @@
 // Elegir días es instantáneo (no recarga la pantalla): tocar días sueltos, "Por rango" (primer y último día),
 // atajos (Lun a Vie, fines de semana, quincenas), columnas (todos los lunes…) o un intervalo de fechas
 // con días de la semana. Luego Trabaja / Libre / Semana tipo → Aplicar.
-import { api, html, crudo, pintar, $, $$, toast, ocupado, confirmar, aMin, ICONOS, inicial, sumarDias } from '/app-citas/js/util.js?v=618d04f7df';
-import { S, esDuena, horarioSpa, recargar } from './estado.js?v=618d04f7df';
+import { api, html, crudo, pintar, $, $$, toast, ocupado, confirmar, aMin, ICONOS, inicial, sumarDias } from '/app-citas/js/util.js?v=a0db694955';
+import { S, esDuena, horarioSpa, recargar } from './estado.js?v=a0db694955';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const CABEZA = [['L', 1], ['M', 2], ['M', 3], ['J', 4], ['V', 5], ['S', 6], ['D', 0]];

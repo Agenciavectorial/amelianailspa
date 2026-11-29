@@ -87,3 +87,15 @@ Interruptor "Ahorro de los domingos" (viene **activado** desde la migración 001
 - Las comisiones del domingo se pagan normal: Cuentas → Equipo sigue mostrando la semana completa (lunes a domingo).
 - En Resumen, Ventas y Gastos la **semana va de lunes a sábado**, y el Resumen muestra el domingo aparte con lo que va al ahorro.
 - Al apagarlo, lo acumulado queda guardado como un aporte de la meta (no se pierde) y la semana vuelve a ser de lunes a domingo.
+
+## Préstamos al equipo (Cuentas → Comisiones)
+
+Zona desplegable **Préstamos al equipo**: Erika presta a una chica un valor y fija una **cuota que se descuenta cada sábado**
+de lo que se le paga, desde el primer sábado de la fecha de inicio, hasta completar el total (la última cuota es lo que falte).
+
+- Las cuotas no se guardan una por una: se calculan con total, cuota e inicio. Salen en Equipo (fila "Cuota de préstamo")
+  y en "Tu pago" de la chica, con su saldo y la próxima cuota.
+- Si se cambia el valor o la cuota cuando ya hubo descuentos, lo descontado se respeta: el préstamo se cierra en lo ya
+  descontado y el saldo sigue en uno nuevo desde el día siguiente. Así las semanas ya pagadas no cambian.
+- "Ya pagó todo" deja de descontar desde ese momento.
+- Si en una semana los descuentos superan lo ganado, la tarjeta dice "Queda debiendo".

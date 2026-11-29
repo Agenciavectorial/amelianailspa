@@ -1,10 +1,10 @@
 // Arranque del panel: sesión, navegación (dock en celular, barra lateral en computador) y rutas por hash.
-import { api, html, crudo, pintar, $, $$, toast, inicial, ICONOS, cerrarHoja, botonTema, aplicarTema, temaGuardado } from '/app-citas/js/util.js?v=618d04f7df';
+import { api, html, crudo, pintar, $, $$, toast, inicial, ICONOS, cerrarHoja, botonTema, aplicarTema, temaGuardado } from '/app-citas/js/util.js?v=a0db694955';
 
 // Tema elegido en este dispositivo (botón junto al logo)
 aplicarTema(temaGuardado());
-import { S, recargar, esDuena, puede, moduloActivo } from './estado.js?v=618d04f7df';
-import { pantallaIngreso } from './login.js?v=618d04f7df';
+import { S, recargar, esDuena, puede, moduloActivo } from './estado.js?v=a0db694955';
+import { pantallaIngreso } from './login.js?v=a0db694955';
 
 const raiz = $('#raiz');
 
@@ -54,12 +54,12 @@ function secciones() {
 }
 
 const MODULOS = {
-  inicio: () => import('./inicio.js?v=618d04f7df'), agenda: () => import('./agenda.js?v=618d04f7df'), clientas: () => import('./clientas.js?v=618d04f7df'),
-  servicios: () => import('./servicios.js?v=618d04f7df'), equipo: () => import('./equipo.js?v=618d04f7df'), spa: () => import('./ajustes.js?v=618d04f7df'),
-  ajustes: () => import('./ajustes.js?v=618d04f7df'), importar: () => import('./importar.js?v=618d04f7df'), cuenta: () => import('./ajustes.js?v=618d04f7df'),
-  fidelizacion: () => import('./fidelizacion.js?v=618d04f7df'), analitica: () => import('./analitica.js?v=618d04f7df'), notas: () => import('./notas.js?v=618d04f7df'),
-  promociones: () => import('./promociones.js?v=618d04f7df'), mensajes: () => import('./plantillas.js?v=618d04f7df'),
-  horarios: () => import('./horarios.js?v=618d04f7df'), cuentas: () => import('./cuentas.js?v=618d04f7df'), seguridad: () => import('./seguridad.js?v=618d04f7df'),
+  inicio: () => import('./inicio.js?v=a0db694955'), agenda: () => import('./agenda.js?v=a0db694955'), clientas: () => import('./clientas.js?v=a0db694955'),
+  servicios: () => import('./servicios.js?v=a0db694955'), equipo: () => import('./equipo.js?v=a0db694955'), spa: () => import('./ajustes.js?v=a0db694955'),
+  ajustes: () => import('./ajustes.js?v=a0db694955'), importar: () => import('./importar.js?v=a0db694955'), cuenta: () => import('./ajustes.js?v=a0db694955'),
+  fidelizacion: () => import('./fidelizacion.js?v=a0db694955'), analitica: () => import('./analitica.js?v=a0db694955'), notas: () => import('./notas.js?v=a0db694955'),
+  promociones: () => import('./promociones.js?v=a0db694955'), mensajes: () => import('./plantillas.js?v=a0db694955'),
+  horarios: () => import('./horarios.js?v=a0db694955'), cuentas: () => import('./cuentas.js?v=a0db694955'), seguridad: () => import('./seguridad.js?v=a0db694955'),
   mas: null,
 };
 
@@ -141,12 +141,12 @@ async function entrar() {
   }
   shell();
   $('#fab')?.addEventListener('click', async () => {
-    const { nuevaCita } = await import('./citas.js?v=618d04f7df');
+    const { nuevaCita } = await import('./citas.js?v=a0db694955');
     const m = /^#\/agenda\/(\d{4}-\d{2}-\d{2})/.exec(location.hash);
     nuevaCita({ fecha: m ? m[1] : S.hoy, colaboradoraId: esDuena() ? undefined : S.yo.id }, () => navegar());
   });
   vigilarNovedades();
-  setTimeout(() => import('./tour.js?v=618d04f7df').then((t) => t.tourSiEsPrimeraVez()), 700);
+  setTimeout(() => import('./tour.js?v=a0db694955').then((t) => t.tourSiEsPrimeraVez()), 700);
   window.removeEventListener('hashchange', navegar);
   window.addEventListener('hashchange', navegar);
   navegar();

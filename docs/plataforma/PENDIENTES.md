@@ -132,6 +132,7 @@ Cargados de Kumbio como punto de partida (`migrations/0006_datos_kumbio.sql`, ap
   el código de Cuentas → Equipo y de "Cambiar o agregar servicios" en la cita. Solo agrega tablas y columnas; no borra nada.
 - ⚠️ **Migración 0019 (ahorro de los domingos activado)**: con `npx wrangler d1 migrations apply amelia-citas --remote` queda prendido
   y empieza a contar desde ese día. Erika lo puede apagar en Cuentas, pestaña Metas.
+- **Migración 0020 (préstamos al equipo)**: aplicada en la base real el 2026-11-29.
 - ⚠️ **Volver a publicar el Worker de recordatorios** (ahora también hace el respaldo diario):
   `npx wrangler deploy --config workers/recordatorios/wrangler.toml`.
 - Recomendado: bucket R2 `amelia-respaldos` para guardar los respaldos fuera de la base (`SEGURIDAD.md` §5).

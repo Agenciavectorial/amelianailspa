@@ -652,3 +652,5 @@ body.con-panel-horario .fab { display: none; }
 .tabla-nomina .dc-fila strong { white-space: nowrap; }
 button.stat { text-align: left; font: inherit; color: inherit; cursor: pointer; border: 0; }
 button.stat:hover { box-shadow: var(--sombra-m, var(--sombra-s)); }
+.zona-prestamos summary { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; cursor: pointer; font-size: 1.05rem; }
+.zona-prestamos .fila-mov.terminado { opacity: .6; }

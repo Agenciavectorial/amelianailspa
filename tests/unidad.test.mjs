@@ -326,3 +326,19 @@ test('nómina: comisión + propinas + bonos − descuentos − adelantos, pagado
   assert.equal(c.colaboradora_id, 3, 'sale aunque no tenga movimientos');
   assert.equal(c.a_pagar, 0);
 });
+
+import { cuotasPrestamo, estadoPrestamo, primerSabado } from '../functions/_lib/cuentas.js';
+
+test('préstamos: cuota cada sábado desde el primer sábado, la última por lo que falte', () => {
+  assert.equal(primerSabado('2026-11-26'), '2026-11-28');
+  assert.equal(primerSabado('2026-11-28'), '2026-11-28', 'si empieza un sábado, ese día cuenta');
+  const p = { total: 100000, cuota: 30000, inicio: '2026-11-26' };
+  const c = cuotasPrestamo(p, '2026-11-01', '2027-01-31');
+  assert.deepEqual(c.map((x) => [x.fecha, x.monto]), [['2026-11-28', 30000], ['2026-12-05', 30000], ['2026-12-12', 30000], ['2026-12-19', 10000]]);
+  assert.deepEqual(cuotasPrestamo(p, '2026-11-30', '2026-12-06').map((x) => x.monto), [30000], 'una por semana');
+  const e = estadoPrestamo(p, '2026-12-06');
+  assert.equal(e.descontado, 60000);
+  assert.equal(e.saldo, 40000);
+  assert.equal(e.proxima.fecha, '2026-12-12');
+  assert.equal(estadoPrestamo(p, '2027-01-01').terminado, true);
+});

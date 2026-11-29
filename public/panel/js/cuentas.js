@@ -2,8 +2,8 @@
 // - Erika: ingresos por día/semana/mes, por servicio y por chica, ticket promedio, servicio más rentable, gastos con
 //   categorías y alerta de gastos hormiga, comisiones, metas de ahorro/inversión y deudas con cuotas.
 // - Cada chica: SOLO lo suyo (servicios de hoy, de la semana y del mes, y cuánto gana).
-import { api, html, crudo, pintar, $, $$, toast, ocupado, confirmar, abrirHoja, cerrarHoja, dinero, fechaCorta, sumarDias, ICONOS } from '/app-citas/js/util.js?v=618d04f7df';
-import { S, esDuena, puede, recargar } from './estado.js?v=618d04f7df';
+import { api, html, crudo, pintar, $, $$, toast, ocupado, confirmar, abrirHoja, cerrarHoja, dinero, fechaCorta, sumarDias, ICONOS } from '/app-citas/js/util.js?v=a0db694955';
+import { S, esDuena, puede, recargar } from './estado.js?v=a0db694955';
 
 export const METODOS = { efectivo: 'Efectivo', nequi: 'Nequi', daviplata: 'Daviplata', tarjeta: 'Tarjeta', transferencia: 'Transferencia', otro: 'Otro' };
 const PESTANAS = [['resumen', 'Resumen'], ['equipo', 'Equipo'], ['movimientos', 'Ventas'], ['gastos', 'Gastos'], ['comisiones', 'Comisiones'], ['metas', 'Metas'], ['deudas', 'Deudas']];
@@ -168,10 +168,12 @@ export async function vista(v) {
 
 // ---------- vista de cada chica ----------
 async function vistaChica(caja, [, etiqueta, desde, hasta, agrupar], v) {
-  const [d, n] = await Promise.all([
+  const [d, n, { prestamos }] = await Promise.all([
     api(`/api/panel/cuentas?desde=${desde}&hasta=${hasta}&agrupar=${agrupar}`),
     api(`/api/panel/nomina?desde=${desde}&hasta=${hasta}`),
+    api('/api/panel/prestamos'),
   ]);
+  const deudas = prestamos.filter((p) => !p.terminado);
   const yo = n.chicas[0];
   const tile = (t, x, dest) => html`<div class="stat ${dest ? 'destacado' : ''}"><span>${t}</span><strong>${dinero(x.comision + x.propinas)}</strong>
     <small>${x.servicios} servicio${x.servicios === 1 ? '' : 's'}${x.propinas ? ` · ${dinero(x.propinas)} propinas` : ''}</small></div>`;
@@ -182,8 +184,9 @@ async function vistaChica(caja, [, etiqueta, desde, hasta, agrupar], v) {
     </div>
     ${yo ? html`<section class="tarjeta bloque-ajustes"><h2>Tu pago <span class="muted">${etiqueta}</span></h2>
       ${tablaNomina(yo)}
-      ${n.ajustes.length ? html`<h3 class="espacio-arriba">Bonos, descuentos y adelantos</h3>${listaAjustes(n.ajustes, false)}` : ''}
+      ${n.ajustes.length ? html`<h3 class="espacio-arriba">Bonos, descuentos, adelantos y préstamos</h3>${listaAjustes(n.ajustes, false)}` : ''}
       ${n.pagos.length ? html`<h3 class="espacio-arriba">Pagos que te hizo Erika</h3>${listaPagos(n.pagos, false)}` : ''}
+      ${deudas.length ? html`<h3 class="espacio-arriba">Tus préstamos</h3>${deudas.map((p) => html`<p class="muted small">${p.concepto}: te faltan <strong>${dinero(p.saldo)}</strong>. Se descuentan ${dinero(p.cuota)} cada sábado${p.proxima ? ` (próximo: ${fechaCorta(p.proxima.fecha)})` : ''}.</p>`)}` : ''}
     </section>` : ''}
     <section class="tarjeta bloque-ajustes"><h2>Lo que vendiste</h2>${grafica(d.serie, { agrupar })}</section>
     ${yo?.por_servicio.length ? html`<section class="tarjeta bloque-ajustes"><h2>Por servicio</h2>
@@ -197,6 +200,7 @@ async function vistaChica(caja, [, etiqueta, desde, hasta, agrupar], v) {
 
 // ---------- nómina: piezas compartidas (Erika y cada chica) ----------
 const TIPOS = { bono: ['Bono', '+'], descuento: ['Descuento', '−'], adelanto: ['Adelanto / vale', '−'] };
+const TIPO_TXT = { ...TIPOS, prestamo: ['Préstamo (sábado)', '−'] };
 
 function tablaNomina(x) {
   const fila = (t, val, { signo = '', clase = '' } = {}) => html`<div class="dc-fila ${clase}"><span>${t}</span><strong>${signo}${dinero(val)}</strong></div>`;
@@ -208,7 +212,8 @@ function tablaNomina(x) {
     ${x.bonos ? fila('Bonos', x.bonos, { signo: '+ ', clase: 'suma' }) : ''}
     ${x.descuentos ? fila('Descuentos', x.descuentos, { signo: '− ', clase: 'resta' }) : ''}
     ${x.adelantos ? fila('Adelantos y vales', x.adelantos, { signo: '− ', clase: 'resta' }) : ''}
-    ${fila('Total a pagar', x.a_pagar, { clase: 'total' })}
+    ${x.prestamos ? fila('Cuota de préstamo (sábado)', x.prestamos, { signo: '− ', clase: 'resta' }) : ''}
+    ${x.a_pagar < 0 ? fila('Queda debiendo', -x.a_pagar, { clase: 'total pendiente' }) : fila('Total a pagar', x.a_pagar, { clase: 'total' })}
     ${x.pagado ? fila('Ya pagado', x.pagado, { signo: '− ' }) : ''}
     ${x.pagado ? fila(x.pendiente < 0 ? 'Pagado de más' : 'Falta por pagar', Math.abs(x.pendiente), { clase: `total ${x.pendiente > 0 ? 'pendiente' : ''}` }) : ''}
   </div>`;
@@ -216,10 +221,10 @@ function tablaNomina(x) {
 
 function listaAjustes(l, editable) {
   return html`<div class="lista-mov">${l.map((a) => html`<div class="fila-mov">
-    <span class="fm-fecha"><strong>${fechaCorta(a.fecha).replace(/ \S+$/, '')}</strong><small>${TIPOS[a.tipo][0]}</small></span>
+    <span class="fm-fecha"><strong>${fechaCorta(a.fecha).replace(/ \S+$/, '')}</strong><small>${TIPO_TXT[a.tipo][0]}</small></span>
     <span class="fm-cuerpo"><strong>${a.concepto}</strong></span>
-    <span class="fm-valor"><strong class="${a.tipo === 'bono' ? 'txt-ok' : 'txt-mal'}">${TIPOS[a.tipo][1]} ${dinero(a.monto)}</strong></span>
-    ${editable ? html`<button class="icono-btn chico" data-borrar-ajuste="${a.id}" aria-label="Quitar">${crudo(ICONOS.cerrar)}</button>` : ''}
+    <span class="fm-valor"><strong class="${a.tipo === 'bono' ? 'txt-ok' : 'txt-mal'}">${TIPO_TXT[a.tipo][1]} ${dinero(a.monto)}</strong></span>
+    ${editable && a.tipo !== 'prestamo' ? html`<button class="icono-btn chico" data-borrar-ajuste="${a.id}" aria-label="Quitar">${crudo(ICONOS.cerrar)}</button>` : ''}
   </div>`)}</div>`;
 }
 
@@ -559,9 +564,21 @@ function editarCategorias(categorias, listo) {
 
 // ---------- Erika: comisiones ----------
 async function vistaComisiones(caja, _r, v) {
-  const { colaboradoras } = await api('/api/panel/comisiones');
+  const [{ colaboradoras }, { prestamos }] = await Promise.all([api('/api/panel/comisiones'), api('/api/panel/prestamos')]);
   const servs = S.servicios.filter((s) => s.visible);
+  const activos = prestamos.filter((p) => !p.terminado);
   pintar(caja, html`
+    <details class="tarjeta bloque-ajustes zona-prestamos" ${activos.length ? crudo('open') : ''}>
+      <summary><strong>Préstamos al equipo</strong> <span class="pastilla">${activos.length ? `${activos.length} activo${activos.length === 1 ? '' : 's'} · deben ${dinero(activos.reduce((a, p) => a + p.saldo, 0))}` : 'ninguno'}</span></summary>
+      <p class="muted small">Cada sábado se descuenta la cuota de lo que se le paga a la chica, hasta completar el préstamo. Se ve en Equipo y en Tu pago de ella.</p>
+      <button class="btn chico" id="nuevoPrestamo">${crudo(ICONOS.mas)} Préstamo</button>
+      <div class="lista-mov espacio-arriba">${prestamos.map((p) => html`<div class="fila-mov ${p.terminado ? 'terminado' : ''}">
+        <span class="fm-fecha"><strong>${p.colaboradora}</strong><small>${p.terminado ? 'Pagado' : `${p.cuotas_hechas} de ${p.cuotas}`}</small></span>
+        <span class="fm-cuerpo"><strong>${p.concepto}</strong><span>${p.terminado ? `Pagó ${dinero(p.total)}` : p.proxima ? `${dinero(p.proxima.monto)} el ${fechaCorta(p.proxima.fecha)}` : `${dinero(p.cuota)} cada sábado`}</span><span>Prestado ${dinero(p.total)}</span></span>
+        <span class="fm-valor"><strong>${dinero(p.saldo)}</strong><small>${p.terminado ? '' : 'le falta'}</small></span>
+        ${p.terminado ? html`<button class="icono-btn chico" data-quitar-prestamo="${p.id}" aria-label="Quitar">${crudo(ICONOS.cerrar)}</button>` : html`<button class="icono-btn chico" data-editar-prestamo="${p.id}" aria-label="Editar">✎</button>`}
+      </div>`)}</div>
+    </details>
     <p class="muted espacio-abajo">Porcentaje que gana cada chica. El general aplica a todo; si un servicio tiene su propio %, ese manda. Se calcula en pesos (redondeado) al momento de cobrar.</p>
     <div class="lista-comisiones">${colaboradoras.map((c) => html`
       <details class="tarjeta comision" data-id="${c.id}">
@@ -586,10 +603,66 @@ async function vistaComisiones(caja, _r, v) {
       });
     };
   }
+  $('#nuevoPrestamo', caja).onclick = () => editarPrestamo(null, () => vista(v));
+  for (const b of $$('[data-editar-prestamo]', caja)) b.onclick = () => editarPrestamo(prestamos.find((p) => p.id === Number(b.dataset.editarPrestamo)), () => vista(v));
+  for (const b of $$('[data-quitar-prestamo]', caja)) {
+    b.onclick = async () => {
+      if (!(await confirmar('¿Quitar este préstamo de la lista?', 'Ya está pagado. Si lo quitas, también desaparecen sus cuotas de las semanas pasadas.', { si: 'Quitar', peligro: true }))) return;
+      try { await api(`/api/panel/prestamos/${b.dataset.quitarPrestamo}`, { metodo: 'DELETE' }); vista(v); } catch (x) { toast(x.message, 'error'); }
+    };
+  }
   $('#recalcMes', caja).onclick = async () => {
     if (!(await confirmar('¿Recalcular las comisiones de este mes?', 'Se usan los porcentajes actuales para todos los cobros del mes.', { si: 'Recalcular' }))) return;
     try { await api('/api/panel/comisiones/recalcular', { metodo: 'POST', datos: { desde: S.hoy.slice(0, 8) + '01', hasta: S.hoy } }); toast('Listo', 'ok'); } catch (x) { toast(x.message, 'error'); }
   };
+}
+
+function editarPrestamo(p, listo) {
+  const nuevo = !p;
+  const chicas = S.colaboradoras.filter((c) => c.activa && c.rol !== 'propietaria');
+  const h = abrirHoja(html`
+    <div class="cabeza-hoja"><div><p class="muted small">${nuevo ? 'Se descuenta cada sábado' : p.colaboradora}</p><h2>${nuevo ? 'Nuevo préstamo' : 'Préstamo'}</h2></div><button class="icono-btn" data-cerrar aria-label="Cerrar">${crudo(ICONOS.cerrar)}</button></div>
+    ${!nuevo && p.descontado ? html`<p class="aviso info">Ya se le han descontado ${dinero(p.descontado)} (${p.cuotas_hechas} cuota${p.cuotas_hechas === 1 ? '' : 's'}). Si cambias el valor o la cuota, lo descontado se respeta y el saldo sigue desde el próximo sábado.</p>` : ''}
+    <form id="formPrestamo">
+      ${nuevo ? html`<label class="campo"><span>¿A quién?</span><select name="colaboradora_id" required>${chicas.map((c) => html`<option value="${c.id}">${c.nombre}</option>`)}</select></label>` : ''}
+      <label class="campo"><span>Concepto</span><input name="concepto" maxlength="80" value="${p?.concepto || 'Préstamo'}" required></label>
+      <div class="dos-col">
+        <label class="campo"><span>Valor prestado (COP)</span><input name="total" type="number" inputmode="numeric" min="1" step="1" required value="${p?.total || ''}"></label>
+        <label class="campo"><span>Cuota cada sábado</span><input name="cuota" type="number" inputmode="numeric" min="1" step="1" required value="${p?.cuota || ''}"></label>
+      </div>
+      <label class="campo"><span>Empieza a descontarse desde</span><input name="inicio" type="date" value="${p?.inicio || S.hoy}"></label>
+      <p class="muted small" id="planPrestamo"></p>
+      <label class="campo"><span>Nota (opcional)</span><input name="nota" maxlength="200" value="${p?.nota || ''}"></label>
+      <p class="aviso error" id="errPrestamo" hidden></p>
+      <button class="btn bloque espacio-arriba" id="guardarPrestamo">Guardar</button>
+      ${nuevo ? '' : html`<button type="button" class="btn ghost bloque" id="saldarPrestamo">Ya pagó todo (no descontar más)</button>`}
+    </form>`, { historial: true });
+  const f = $('#formPrestamo', h);
+  const plan = () => {
+    const t = Number(f.total.value), c = Number(f.cuota.value);
+    if (!t || !c) { $('#planPrestamo', h).textContent = ''; return; }
+    const n = Math.ceil(t / c), ult = t - c * (n - 1);
+    $('#planPrestamo', h).textContent = `Se paga en ${n} sábado${n === 1 ? '' : 's'}${n > 1 && ult !== c ? ` (el último de ${dinero(ult)})` : ''}.`;
+  };
+  f.total.oninput = plan;
+  f.cuota.oninput = plan;
+  plan();
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    ocupado($('#guardarPrestamo', h), async () => {
+      try {
+        const datos = Object.fromEntries(new FormData(f));
+        const r = await api(nuevo ? '/api/panel/prestamos' : `/api/panel/prestamos/${p.id}`, { metodo: nuevo ? 'POST' : 'PUT', datos });
+        toast(nuevo ? `Préstamo guardado · primera cuota el ${fechaCorta(r.primer_sabado)}` : 'Préstamo actualizado', 'ok');
+        cerrarHoja();
+        listo();
+      } catch (x) { $('#errPrestamo', h).textContent = x.message; $('#errPrestamo', h).hidden = false; }
+    });
+  };
+  $('#saldarPrestamo', h)?.addEventListener('click', async () => {
+    if (!(await confirmar('¿Ya pagó todo?', `Se deja de descontar. Le faltaban ${dinero(p.saldo)}.`, { si: 'Sí, ya pagó' }))) return;
+    try { await api(`/api/panel/prestamos/${p.id}`, { metodo: 'PUT', datos: { accion: 'saldar' } }); toast('Préstamo saldado', 'ok'); listo(); } catch (x) { toast(x.message, 'error'); }
+  });
 }
 
 // ---------- Erika: metas ----------
