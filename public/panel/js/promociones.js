@@ -1,7 +1,7 @@
 // Promociones (Erika): aparecen arriba en la app/página de reservas mientras estén vigentes.
-import { api, html, crudo, pintar, $, toast, ocupado, confirmar, abrirHoja, cerrarHoja, dinero, fechaLarga, ICONOS, foto, SITIO } from '/app-citas/js/util.js?v=2b5c668f6a';
-import { S } from './estado.js?v=2b5c668f6a';
-import { elegirMedio, campoFoto, conectarCampoFoto } from './galeria.js?v=2b5c668f6a';
+import { api, html, crudo, pintar, $, toast, ocupado, confirmar, abrirHoja, cerrarHoja, dinero, fechaLarga, ICONOS, foto, SITIO } from '/app-citas/js/util.js?v=e75eccaba9';
+import { S } from './estado.js?v=e75eccaba9';
+import { elegirMedio, campoFoto, conectarCampoFoto } from './galeria.js?v=e75eccaba9';
 
 export async function vista(v) {
   const { promociones } = await api('/api/panel/promociones');

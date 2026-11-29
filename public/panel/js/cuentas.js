@@ -2,8 +2,8 @@
 // - Erika: ingresos por día/semana/mes, por servicio y por chica, ticket promedio, servicio más rentable, gastos con
 //   categorías y alerta de gastos hormiga, comisiones, metas de ahorro/inversión y deudas con cuotas.
 // - Cada chica: SOLO lo suyo (servicios de hoy, de la semana y del mes, y cuánto gana).
-import { api, html, crudo, pintar, $, $$, toast, ocupado, confirmar, abrirHoja, cerrarHoja, dinero, fechaCorta, sumarDias, ICONOS } from '/app-citas/js/util.js?v=2b5c668f6a';
-import { S, esDuena, puede } from './estado.js?v=2b5c668f6a';
+import { api, html, crudo, pintar, $, $$, toast, ocupado, confirmar, abrirHoja, cerrarHoja, dinero, fechaCorta, sumarDias, ICONOS } from '/app-citas/js/util.js?v=e75eccaba9';
+import { S, esDuena, puede, recargar } from './estado.js?v=e75eccaba9';
 
 export const METODOS = { efectivo: 'Efectivo', nequi: 'Nequi', daviplata: 'Daviplata', tarjeta: 'Tarjeta', transferencia: 'Transferencia', otro: 'Otro' };
 const PESTANAS = [['resumen', 'Resumen'], ['equipo', 'Equipo'], ['movimientos', 'Ventas'], ['gastos', 'Gastos'], ['comisiones', 'Comisiones'], ['metas', 'Metas'], ['deudas', 'Deudas']];
@@ -24,11 +24,19 @@ function finDeMes(f) { const d = fechaD(f.slice(0, 8) + '01'); d.setUTCMonth(d.g
 function sumarMeses(f, n) { const d = fechaD(f.slice(0, 8) + '01'); d.setUTCMonth(d.getUTCMonth() + n); return iso(d); }
 
 /** [clave, etiqueta, desde, hasta, agrupar] del periodo actual. */
+const domingoAparte = () => esDuena() && S.ajustes?.domingo_ahorro === '1';
+
 function periodo() {
   const hoy = S.hoy;
   const a = ancla || hoy;
   if (modo === 'dia') return ['dia', a === hoy ? 'Hoy' : fechaCorta(a), a, a, 'dia'];
-  if (modo === 'semana') { const l = lunesDe(a); return ['semana', `Semana del ${fechaCorta(l).replace(/^\S+ /, '')}`, l, sumarDias(l, 6), 'dia']; }
+  if (modo === 'semana') {
+    const l = lunesDe(a);
+    // Con el ahorro de los domingos, Erika cierra de lunes a sábado (el domingo se ve aparte). Equipo sigue con la semana
+    // completa para que las comisiones del domingo se paguen normal.
+    if (domingoAparte() && pestana !== 'equipo') return ['semana', `Lun ${fechaCorta(l).replace(/^\S+ /, '')} a sáb ${fechaCorta(sumarDias(l, 5)).replace(/^\S+ /, '')}`, l, sumarDias(l, 5), 'dia'];
+    return ['semana', `Semana del ${fechaCorta(l).replace(/^\S+ /, '')}`, l, sumarDias(l, 6), 'dia'];
+  }
   if (modo === 'anio') return ['anio', a.slice(0, 4), a.slice(0, 4) + '-01-01', a.slice(0, 4) + '-12-31', 'mes'];
   if (modo === 'rango') {
     const r = libre || { desde: hoy.slice(0, 8) + '01', hasta: hoy };
@@ -419,7 +427,11 @@ function activarBorrar(caja, l, v, despues) {
 
 // ---------- Erika: resumen ----------
 async function vistaResumen(caja, [, , desde, hasta, agrupar]) {
-  const d = await api(`/api/panel/cuentas?desde=${desde}&hasta=${hasta}&agrupar=${agrupar}`);
+  const domingo = modo === 'semana' && domingoAparte() ? sumarDias(desde, 6) : null;
+  const [d, dom] = await Promise.all([
+    api(`/api/panel/cuentas?desde=${desde}&hasta=${hasta}&agrupar=${agrupar}`),
+    domingo && domingo <= S.hoy ? api(`/api/panel/cuentas?desde=${domingo}&hasta=${domingo}`) : null,
+  ]);
   const h = d.hormiga;
   pintar(caja, html`
     <div class="stats">
@@ -430,6 +442,15 @@ async function vistaResumen(caja, [, , desde, hasta, agrupar]) {
       <div class="stat"><span>Ticket promedio</span><strong>${d.tickets ? dinero(d.ticket_promedio) : '—'}</strong><small>por clienta atendida</small></div>
       <div class="stat"><span>Más rentable</span><strong class="stat-texto">${d.mas_rentable ? d.mas_rentable.nombre : '—'}</strong><small>${d.mas_rentable ? `deja ${dinero(d.mas_rentable.utilidad)} libres` : 'registra cobros para verlo'}</small></div>
     </div>
+    ${domingo ? html`<section class="tarjeta bloque-ajustes domingo-ahorro"><h2>Domingo ${fechaCorta(domingo).replace(/^\S+ /, '')} <span class="muted">para el ahorro</span></h2>
+      ${dom ? html`<div class="dc-datos tabla-nomina">
+        <div class="dc-fila"><span>Entró</span><strong>${dinero(dom.ingresos)}</strong></div>
+        <div class="dc-fila"><span>Comisiones de las chicas (se pagan normal)</span><strong>− ${dinero(dom.comisiones)}</strong></div>
+        ${dom.costos ? html`<div class="dc-fila"><span>Materiales</span><strong>− ${dinero(dom.costos)}</strong></div>` : ''}
+        ${dom.gastos ? html`<div class="dc-fila"><span>Gastos del domingo</span><strong>− ${dinero(dom.gastos)}</strong></div>` : ''}
+        <div class="dc-fila total"><span>Va al ahorro</span><strong>${dinero(dom.utilidad)}</strong></div>
+      </div><p class="muted small">Se suma sola a la meta "Ahorro domingos" (pestaña Metas).</p>`
+    : html`<p class="muted">Este domingo todavía no ha llegado.</p>`}</section>` : ''}
     ${h.alerta ? html`<p class="aviso espacio-abajo" role="alert">🐜 <strong>Gastos hormiga:</strong> ${h.cantidad} gastos pequeños (de ${dinero(h.umbral)} o menos) suman <strong>${dinero(h.total)}</strong> en este rango.${h.top.length ? ` Lo que más pesa: ${h.top.slice(0, 3).map((x) => `${x.concepto} (${x.veces}×, ${dinero(x.total)})`).join(', ')}.` : ''}</p>` : ''}
     <section class="tarjeta bloque-ajustes"><h2>Ingresos y gastos <span class="muted">por ${d.agrupar === 'dia' ? 'día' : d.agrupar}</span></h2>${grafica(d.serie, { agrupar: d.agrupar, gastos: true })}</section>
     <div class="rejilla-analitica espacio-arriba">
@@ -573,8 +594,12 @@ async function vistaComisiones(caja, _r, v) {
 
 // ---------- Erika: metas ----------
 async function vistaMetas(caja, _r, v) {
-  const { metas } = await api('/api/panel/metas');
+  const { metas, domingos } = await api('/api/panel/metas');
   pintar(caja, html`
+    <section class="tarjeta bloque-ajustes">
+      <label class="interruptor"><input type="checkbox" id="ahorroDomingos" ${domingos?.activo ? crudo('checked') : ''}> <strong>Ahorro de los domingos</strong></label>
+      <p class="muted small">Lo que le queda al spa cada domingo (lo que entra menos comisiones, materiales y gastos de ese día) se suma solo a la meta "Ahorro domingos". Las comisiones de las chicas se pagan normal. En Cuentas, la semana se cierra de lunes a sábado y el domingo se ve aparte.</p>
+    </section>
     <div class="fila-botones espacio-abajo"><button class="btn" id="nuevaMeta">${crudo(ICONOS.mas)} Meta</button></div>
     ${metas.length ? html`<div class="lista-metas">${metas.map((m) => {
       const p = Math.min(100, Math.round((m.ahorrado / m.objetivo) * 100));
@@ -589,10 +614,21 @@ async function vistaMetas(caja, _r, v) {
         <div class="barra-progreso" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100"><span data-w="${p}%"></span></div>
         <p><strong>${dinero(m.ahorrado)}</strong> de ${dinero(m.objetivo)} · ${p}%${faltan ? ` · faltan ${dinero(faltan)}` : ' · ¡lograda! 🎉'}</p>
         ${ritmo ? html`<p class="muted small">${ritmo}</p>` : ''}
+        ${m.domingos ? html`<p class="muted small">Se llena sola con los domingos desde el ${fechaCorta(domingos.desde)}: van ${dinero(m.automatico)}.</p>` : ''}
         ${m.cerrada ? '' : html`<button class="btn sec chico" data-aportar="${m.id}">${crudo(ICONOS.mas)} Aportar</button>`}
       </div>`;
     })}</div>` : html`<div class="vacio">${crudo(ICONOS.chispa)}<p>Crea una meta, por ejemplo "Comprar la máquina de pedicure" o "Fondo de emergencia".</p></div>`}`);
   estilos(caja);
+  $('#ahorroDomingos', caja).onchange = async (e) => {
+    const activo = e.target.checked;
+    if (!activo && !(await confirmar('¿Apagar el ahorro de los domingos?', 'Lo que ya se ahorró queda guardado en la meta. La semana vuelve a ser de lunes a domingo.', { si: 'Apagar' }))) return vista(v);
+    try {
+      await api('/api/panel/ahorro-domingos', { metodo: 'PUT', datos: { activo } });
+      await recargar();
+      toast(activo ? 'Ahorro de los domingos activado' : 'Ahorro de los domingos apagado', 'ok');
+    } catch (x) { toast(x.message, 'error'); }
+    vista(v);
+  };
   $('#nuevaMeta', caja).onclick = () => editarMeta(null, () => vista(v));
   for (const b of $$('[data-editar-meta]', caja)) b.onclick = () => editarMeta(metas.find((m) => m.id === Number(b.dataset.editarMeta)), () => vista(v));
   for (const b of $$('[data-aportar]', caja)) b.onclick = () => movimientoSimple({ titulo: 'Aporte a la meta', ruta: `/api/panel/metas/${b.dataset.aportar}/aportes`, permitirNegativo: true, ayuda: 'Para un retiro escribe el valor en negativo (ej. -50000).' }, () => vista(v));

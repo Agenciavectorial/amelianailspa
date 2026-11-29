@@ -1,5 +1,5 @@
 // Suscripción a notificaciones push desde el navegador (clienta en /reservar, equipo en /panel).
-import { api } from './util.js?v=2b5c668f6a';
+import { api } from './util.js?v=e75eccaba9';
 
 function deB64u(s) {
   const t = s.replace(/-/g, '+').replace(/_/g, '/');

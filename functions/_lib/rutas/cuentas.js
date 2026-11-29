@@ -4,7 +4,7 @@
 import { falla } from '../http.js';
 import * as v from '../validar.js';
 import { puede } from '../auth.js';
-import { ahoraBogota, difDias, sumarDias } from '../tiempo.js';
+import { ahoraBogota, difDias, sumarDias, diaSemana } from '../tiempo.js';
 import { repartir, pctDe, tablaComisiones, resumir, gastosHormiga, lunesDe, liquidar, calcularComision, TIPOS_AJUSTE } from '../cuentas.js';
 import { leerAjustes } from '../reservas.js';
 
@@ -97,6 +97,20 @@ export async function partesDeIngresos(db, desde, hasta, colab = null) {
   }
   movimientos.sort((a, b) => (b.fecha.localeCompare(a.fecha)) || (b.id - a.id));
   return { partes, movimientos };
+}
+
+/**
+ * Ahorro de los domingos: lo que le queda al spa cada domingo (cobros y ventas − comisiones − materiales − gastos de ese día).
+ * Las comisiones del domingo se pagan normal a las chicas; al ahorro va solo la parte del spa.
+ */
+export async function ahorroDomingos(db, desde, hasta) {
+  if (!desde || desde > hasta) return 0;
+  const [{ partes }, gas] = await Promise.all([
+    partesDeIngresos(db, desde, hasta),
+    db.prepare('SELECT fecha, monto FROM gastos WHERE fecha BETWEEN ? AND ?').bind(desde, hasta).all(),
+  ]);
+  const dom = (x) => diaSemana(x.fecha) === 0;
+  return resumir(partes.filter(dom), gas.results.filter(dom)).utilidad;
 }
 
 export function rutasCuentas(r) {
@@ -409,12 +423,48 @@ export function rutasCuentas(r) {
 
   // ---------- metas de ahorro / inversión ----------
   r.get('/api/panel/metas', 'propietaria', async ({ db }) => {
+    const aj = await leerAjustes(db);
+    const hoy = ahoraBogota().fecha;
     const { results } = await db.prepare(
       `SELECT m.*, COALESCE((SELECT SUM(monto) FROM meta_aportes a WHERE a.meta_id = m.id), 0) AS ahorrado,
               (SELECT MAX(fecha) FROM meta_aportes a WHERE a.meta_id = m.id) AS ultimo_aporte
          FROM metas m ORDER BY m.cerrada, m.id DESC`
     ).all();
-    return { metas: results };
+    // La meta de los domingos suma sola lo que le quedó al spa cada domingo desde que se activó.
+    const idDom = aj.domingo_ahorro === '1' ? Number(aj.domingo_meta_id) : 0;
+    const auto = idDom && results.some((m) => m.id === idDom) ? await ahorroDomingos(db, aj.domingo_desde, hoy) : 0;
+    return {
+      domingos: { activo: aj.domingo_ahorro === '1', meta_id: idDom || null, desde: aj.domingo_desde || null },
+      metas: results.map((m) => (m.id === idDom ? { ...m, domingos: true, automatico: auto, ahorrado: m.ahorrado + auto } : m)),
+    };
+  });
+
+  // Activar o apagar el ahorro de los domingos. Al apagarlo, lo acumulado queda guardado como un aporte de la meta.
+  r.put('/api/panel/ahorro-domingos', 'propietaria', async ({ db, sesion, body }) => {
+    const aj = await leerAjustes(db);
+    const hoy = ahoraBogota().fecha;
+    const up = (k, val) => db.prepare('INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor').bind(k, String(val));
+    const activo = aj.domingo_ahorro === '1';
+    let metaId = Number(aj.domingo_meta_id) || 0;
+    const existe = metaId ? await db.prepare('SELECT id FROM metas WHERE id = ?').bind(metaId).first() : null;
+    if (v.bool(body.activo)) {
+      if (activo && existe) return { ok: true, meta_id: metaId };
+      if (!existe) {
+        metaId = (await db.prepare("INSERT INTO metas (nombre, tipo, objetivo) VALUES ('Ahorro domingos', 'ahorro', 10000000) RETURNING id").first()).id;
+      }
+      // Por defecto cuenta desde hoy; Erika puede arrancar desde un domingo anterior.
+      const desde = body.desde ? v.fecha(body.desde, 'desde') : hoy;
+      if (desde > hoy) falla(400, 'La fecha de inicio no puede ser futura.');
+      await db.batch([up('domingo_ahorro', 1), up('domingo_meta_id', metaId), up('domingo_desde', desde), marcar(db, sesion, 'ahorro_domingos', 'activado')]);
+      return { ok: true, meta_id: metaId };
+    }
+    const sent = [up('domingo_ahorro', 0), marcar(db, sesion, 'ahorro_domingos', 'apagado')];
+    if (activo && existe) {
+      const total = await ahorroDomingos(db, aj.domingo_desde, hoy);
+      if (total) sent.push(db.prepare('INSERT INTO meta_aportes (meta_id, fecha, monto, nota) VALUES (?, ?, ?, ?)').bind(metaId, hoy, total, `Domingos del ${aj.domingo_desde} al ${hoy}`));
+    }
+    await db.batch(sent);
+    return { ok: true };
   });
   r.post('/api/panel/metas', 'propietaria', async ({ db, sesion, body }) => {
     const f = await db.prepare('INSERT INTO metas (nombre, tipo, objetivo, fecha_meta) VALUES (?, ?, ?, ?) RETURNING id').bind(

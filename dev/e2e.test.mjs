@@ -547,6 +547,41 @@ test('nómina y cambios en la cita: adicionales en el momento, precio especial, 
   assert.equal((await erika.pedir(`/api/panel/clientas/${nueva.clienta_id}`)).cuerpo.clienta.preferencias, 'Tonos nude');
 });
 
+test('ahorro de los domingos: lo que le queda al spa el domingo se suma solo a la meta y queda guardado al apagarlo', async () => {
+  // Último domingo (hoy si es domingo), en hora de Colombia
+  const d = new Date(Date.now() - 5 * 3600000);
+  d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+  const DOM = d.toISOString().slice(0, 10), SAB = new Date(d.getTime() - 864e5).toISOString().slice(0, 10);
+  const karla = cliente(base);
+  await karla.pedir('/api/auth/login', { metodo: 'POST', datos: { id: ids.karla, pin: '135792' } });
+  assert.equal((await karla.pedir('/api/panel/ahorro-domingos', { metodo: 'PUT', datos: { activo: true } })).status, 403, 'solo Erika');
+  await erika.pedir(`/api/panel/comisiones/${ids.karla}`, { metodo: 'PUT', datos: { comision_pct: 40 } });
+  const act = await erika.pedir('/api/panel/ahorro-domingos', { metodo: 'PUT', datos: { activo: true, desde: DOM } });
+  assert.equal(act.status, 200, JSON.stringify(act.cuerpo));
+  assert.equal((await erika.pedir('/api/panel/arranque')).cuerpo.ajustes.domingo_ahorro, '1');
+  const antes = (await erika.pedir('/api/panel/metas')).cuerpo;
+  const base0 = antes.metas.find((m) => m.domingos).automatico;
+  // Domingo: venta de 100.000 con Karla (40 %) y un gasto de 10.000. El sábado no cuenta.
+  await erika.pedir('/api/panel/ventas', { metodo: 'POST', datos: { concepto: 'Domingo', monto: 100000, metodo: 'efectivo', colaboradora_id: ids.karla, fecha: DOM } });
+  await erika.pedir('/api/panel/gastos', { metodo: 'POST', datos: { concepto: 'Domingo gasto', monto: 10000, fecha: DOM } });
+  await erika.pedir('/api/panel/ventas', { metodo: 'POST', datos: { concepto: 'Sábado', monto: 50000, metodo: 'efectivo', colaboradora_id: ids.karla, fecha: SAB } });
+  let m = (await erika.pedir('/api/panel/metas')).cuerpo;
+  let meta = m.metas.find((x) => x.domingos);
+  assert.equal(meta.nombre, 'Ahorro domingos');
+  assert.equal(meta.automatico - base0, 100000 - 40000 - 10000, 'entró − comisión − gasto del domingo');
+  // La comisión del domingo se le paga normal a la chica
+  const n = (await erika.pedir(`/api/panel/nomina?desde=${DOM}&hasta=${DOM}&colaboradora=${ids.karla}`)).cuerpo;
+  assert.ok(n.chicas[0].comision >= 40000);
+  // Al apagarlo, lo acumulado queda como aporte y no se pierde
+  const total = meta.ahorrado;
+  assert.equal((await erika.pedir('/api/panel/ahorro-domingos', { metodo: 'PUT', datos: { activo: false } })).status, 200);
+  m = (await erika.pedir('/api/panel/metas')).cuerpo;
+  meta = m.metas.find((x) => x.id === meta.id);
+  assert.equal(m.domingos.activo, false);
+  assert.equal(meta.ahorrado, total, 'lo ahorrado queda guardado');
+  assert.equal(meta.domingos, undefined);
+});
+
 test('sincronización: un cobro o una venta se ven en los demás dispositivos (también de la misma persona)', async () => {
   const celularErika = cliente(base);
   await celularErika.pedir('/api/auth/login', { metodo: 'POST', datos: { id: ids.erika, pin: '246813' } });

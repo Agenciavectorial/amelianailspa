@@ -77,3 +77,13 @@ En la cita → **Cambiar o agregar servicios**:
 
 Erika también puede **cambiar la clienta** de una cita (quedó a nombre de otra persona). Las chicas pueden anotar
 preferencias, notas y cumpleaños de las clientas que han atendido (si tienen el permiso de ver clientas); nombre y celular solo Erika.
+
+## Ahorro de los domingos (Cuentas → Metas)
+
+Interruptor "Ahorro de los domingos". Al activarlo:
+
+- Se crea (una sola vez) la meta **Ahorro domingos**, que se llena sola con lo que le queda al spa cada domingo:
+  `entró − comisiones − materiales − gastos de ese domingo`. Cuenta desde el día de activación.
+- Las comisiones del domingo se pagan normal: Cuentas → Equipo sigue mostrando la semana completa (lunes a domingo).
+- En Resumen, Ventas y Gastos la **semana va de lunes a sábado**, y el Resumen muestra el domingo aparte con lo que va al ahorro.
+- Al apagarlo, lo acumulado queda guardado como un aporte de la meta (no se pierde) y la semana vuelve a ser de lunes a domingo.

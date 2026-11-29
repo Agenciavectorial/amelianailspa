@@ -649,3 +649,4 @@ body.con-panel-horario .fab { display: none; }
 .total-edicion strong { font-family: var(--serif); font-size: 1.3rem; }
 .adicional-form { display: grid; grid-template-columns: 1fr 110px 90px; gap: 8px; align-items: end; }
 @media (max-width: 420px) { .adicional-form { grid-template-columns: 1fr 1fr; } .adicional-form .btn { grid-column: 1 / -1; } }
+.tabla-nomina .dc-fila strong { white-space: nowrap; }
