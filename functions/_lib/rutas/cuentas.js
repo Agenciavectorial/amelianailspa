@@ -448,7 +448,7 @@ export function rutasCuentas(r) {
     let metaId = Number(aj.domingo_meta_id) || 0;
     const existe = metaId ? await db.prepare('SELECT id FROM metas WHERE id = ?').bind(metaId).first() : null;
     if (v.bool(body.activo)) {
-      if (activo && existe) return { ok: true, meta_id: metaId };
+      if (activo && existe && !body.desde) return { ok: true, meta_id: metaId };
       if (!existe) {
         metaId = (await db.prepare("INSERT INTO metas (nombre, tipo, objetivo) VALUES ('Ahorro domingos', 'ahorro', 10000000) RETURNING id").first()).id;
       }

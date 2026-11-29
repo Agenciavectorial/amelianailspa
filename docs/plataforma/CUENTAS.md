@@ -80,7 +80,7 @@ preferencias, notas y cumpleaños de las clientas que han atendido (si tienen el
 
 ## Ahorro de los domingos (Cuentas → Metas)
 
-Interruptor "Ahorro de los domingos". Al activarlo:
+Interruptor "Ahorro de los domingos" (viene **activado** desde la migración 0019, a pedido de Erika). Activado:
 
 - Se crea (una sola vez) la meta **Ahorro domingos**, que se llena sola con lo que le queda al spa cada domingo:
   `entró − comisiones − materiales − gastos de ese domingo`. Cuenta desde el día de activación.
