@@ -2,9 +2,9 @@
 import {
   api, html, crudo, pintar, $, $$, toast, ocupado, hora, duracion, dinero, fechaLarga, ICONOS, inicial, celularBonito, abrirHoja, cerrarHoja,
   SITIO, aplicarAcento, foto, fotoAncho, videoLiviano, verFotos, trasHistorial, avatarAmpliable, activarAmpliar,
-} from '/app-citas/js/util.js?v=e75eccaba9';
-import { crearSelector } from './selector.js?v=e75eccaba9';
-import { estadoPush, activarPush } from '/app-citas/js/push.js?v=e75eccaba9';
+} from '/app-citas/js/util.js?v=3d5da8da8c';
+import { crearSelector } from './selector.js?v=3d5da8da8c';
+import { estadoPush, activarPush } from '/app-citas/js/push.js?v=3d5da8da8c';
 
 const PUSH = { sw: '/reservar/sw.js', scope: '/reservar/' };
 

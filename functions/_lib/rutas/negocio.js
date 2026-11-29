@@ -246,13 +246,34 @@ export function rutasNegocio(r) {
     }
     a_contactar.sort((x, y) => x.toca.localeCompare(y.toca));
     inactivas.sort((x, y) => y.visitas - x.visitas || x.dias - y.dias);
-    const proximos = new Set(Array.from({ length: 8 }, (_, i) => sumarDias(hoy, i).slice(5)));
+    // Cumpleaños: todas las clientas que lo tienen, ordenadas por el que viene primero (hoy, mañana…).
+    const fColab = sesion.esPropietaria ? '' : 'AND EXISTS (SELECT 1 FROM citas x WHERE x.clienta_id = cl.id AND x.colaboradora_id = ?)';
+    const bColab = sesion.esPropietaria ? [] : [sesion.id];
     const { results: cumple } = await db.prepare(
-      `SELECT id AS clienta_id, nombre, celular, cumpleanos FROM clientas WHERE cumpleanos <> '' ${sesion.esPropietaria ? '' : 'AND EXISTS (SELECT 1 FROM citas x WHERE x.clienta_id = clientas.id AND x.colaboradora_id = ?)'}`
-    ).bind(...(sesion.esPropietaria ? [] : [sesion.id])).all();
-    const cumpleanos = cumple.filter((c) => proximos.has(c.cumpleanos)).sort((x, y) => x.cumpleanos.localeCompare(y.cumpleanos));
-    const recurrentes = results.filter((c) => c.visitas >= 2).length;
-    return { a_contactar: a_contactar.slice(0, 100), inactivas: inactivas.slice(0, 100), cumpleanos, recurrentes, con_visitas: results.length, dias_inactiva: diasInactiva };
+      `SELECT cl.id AS clienta_id, cl.nombre, cl.celular, cl.cumpleanos FROM clientas cl
+        WHERE cl.cumpleanos <> '' AND cl.celular NOT LIKE 'eliminada-%' ${fColab}`
+    ).bind(...bColab).all();
+    const anio = Number(hoy.slice(0, 4));
+    const faltan = (mmdd) => {
+      // 29 de febrero en año no bisiesto: se celebra el 28.
+      const en = (y) => { const f = `${y}-${mmdd}`; return mmdd === '02-29' && !(y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? `${y}-02-28` : f; };
+      const d = difDias(hoy, en(anio));
+      return d >= 0 ? d : difDias(hoy, en(anio + 1));
+    };
+    const cumpleanos = cumple.map((c) => ({ ...c, faltan: faltan(c.cumpleanos) })).sort((x, y) => x.faltan - y.faltan);
+    // Recurrentes: clientas con 2 o más visitas (tengan o no otra cita agendada).
+    const { results: recurrentes } = await db.prepare(
+      `SELECT cl.id AS clienta_id, cl.nombre, cl.celular, COUNT(*) AS visitas, MAX(c.fecha) AS ultima,
+              (SELECT MIN(f.fecha) FROM citas f WHERE f.clienta_id = cl.id AND f.estado = 'confirmada' AND f.fecha >= ?) AS proxima,
+              (SELECT co.nombre FROM citas y JOIN colaboradoras co ON co.id = y.colaboradora_id WHERE y.clienta_id = cl.id AND y.estado = 'asistio' ORDER BY y.fecha DESC, y.inicio DESC LIMIT 1) AS colaboradora
+         FROM citas c JOIN clientas cl ON cl.id = c.clienta_id
+        WHERE c.estado = 'asistio' AND cl.celular NOT LIKE 'eliminada-%' ${sesion.esPropietaria ? '' : 'AND c.colaboradora_id = ?'}
+        GROUP BY cl.id HAVING COUNT(*) >= 2 ORDER BY visitas DESC, ultima DESC LIMIT 200`
+    ).bind(hoy, ...bColab).all();
+    return {
+      a_contactar: a_contactar.slice(0, 100), inactivas: inactivas.slice(0, 100), cumpleanos, recurrentes,
+      con_visitas: results.length, dias_inactiva: diasInactiva,
+    };
   });
 
   // ---------- promociones ----------

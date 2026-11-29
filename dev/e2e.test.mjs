@@ -582,6 +582,33 @@ test('ahorro de los domingos: lo que le queda al spa el domingo se suma solo a l
   assert.equal(meta.domingos, undefined);
 });
 
+test('fidelización: todos los cumpleaños (el más próximo primero) y la lista de recurrentes', async () => {
+  const hoyCo = new Date(Date.now() - 5 * 3600000);
+  const mmdd = (dias) => { const d = new Date(hoyCo.getTime() + dias * 864e5); return d.toISOString().slice(5, 10); };
+  const crear = async (nombre, cel, dias) => {
+    const c = await erika.pedir('/api/panel/citas', { metodo: 'POST', datos: { servicios: [ids.semipermanente], colaboradora_id: ids.karla, fecha: proximoDiaHabil(20), inicio: 600 + Number(cel.slice(-1)) * 120, nombre, celular: cel, forzar: true } });
+    const det = (await erika.pedir(`/api/panel/citas/${c.cuerpo.id}`)).cuerpo;
+    await erika.pedir(`/api/panel/clientas/${det.clienta_id}`, { metodo: 'PATCH', datos: { cumpleanos: mmdd(dias) } });
+    return det;
+  };
+  await crear('Cumple Lejano', '3005551401', 200);
+  await crear('Cumple Pronto', '3005551402', 3);
+  const f = (await erika.pedir('/api/panel/fidelizacion')).cuerpo;
+  const lej = f.cumpleanos.find((c) => c.nombre === 'Cumple Lejano'), pro = f.cumpleanos.find((c) => c.nombre === 'Cumple Pronto');
+  assert.ok(lej, 'sale aunque falten meses');
+  assert.equal(pro.faltan, 3);
+  assert.ok(f.cumpleanos.indexOf(pro) < f.cumpleanos.indexOf(lej), 'el más próximo primero');
+  // Recurrente: dos visitas (asistió) y una cita futura
+  const r1 = await erika.pedir('/api/panel/citas', { metodo: 'POST', datos: { servicios: [ids.semipermanente], colaboradora_id: ids.karla, fecha: '2026-01-05', inicio: 600, nombre: 'Siempre Vuelve', celular: '3005551410', forzar: true } });
+  const r2 = await erika.pedir('/api/panel/citas', { metodo: 'POST', datos: { servicios: [ids.semipermanente], colaboradora_id: ids.karla, fecha: '2026-02-05', inicio: 600, nombre: 'Siempre Vuelve', celular: '3005551410', forzar: true } });
+  for (const r of [r1, r2]) await erika.pedir(`/api/panel/citas/${r.cuerpo.id}`, { metodo: 'PATCH', datos: { accion: 'estado', estado: 'asistio' } });
+  await erika.pedir('/api/panel/citas', { metodo: 'POST', datos: { servicios: [ids.semipermanente], colaboradora_id: ids.karla, fecha: proximoDiaHabil(21), inicio: 600, nombre: 'Siempre Vuelve', celular: '3005551410', forzar: true } });
+  const rec = (await erika.pedir('/api/panel/fidelizacion')).cuerpo.recurrentes.find((c) => c.nombre === 'Siempre Vuelve');
+  assert.ok(rec, 'sale en recurrentes aunque ya tenga otra cita');
+  assert.equal(rec.visitas, 2);
+  assert.ok(rec.proxima);
+});
+
 test('sincronización: un cobro o una venta se ven en los demás dispositivos (también de la misma persona)', async () => {
   const celularErika = cliente(base);
   await celularErika.pedir('/api/auth/login', { metodo: 'POST', datos: { id: ids.erika, pin: '246813' } });

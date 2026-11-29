@@ -1,6 +1,6 @@
 // Ingreso por persona con PIN (patrón MaxCool) y configuración del primer PIN de Erika.
-import { api, html, crudo, pintar, $, $$, toast, inicial, ICONOS, foto } from '/app-citas/js/util.js?v=e75eccaba9';
-import { botonDescarga, activarDescarga } from './descargar.js?v=e75eccaba9';
+import { api, html, crudo, pintar, $, $$, toast, inicial, ICONOS, foto } from '/app-citas/js/util.js?v=3d5da8da8c';
+import { botonDescarga, activarDescarga } from './descargar.js?v=3d5da8da8c';
 
 export async function pantallaIngreso(raiz, alEntrar) {
   let datos;

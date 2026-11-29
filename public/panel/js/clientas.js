@@ -1,7 +1,7 @@
 // Clientas: búsqueda, historial y notas.
-import { api, html, crudo, pintar, $, $$, toast, ocupado, abrirHoja, cerrarHoja, confirmar, hora, dinero, fechaCorta, celularBonito, inicial, ICONOS } from '/app-citas/js/util.js?v=e75eccaba9';
-import { esDuena, puede } from './estado.js?v=e75eccaba9';
-import { nuevaCita, pastillaEstado } from './citas.js?v=e75eccaba9';
+import { api, html, crudo, pintar, $, $$, toast, ocupado, abrirHoja, cerrarHoja, confirmar, hora, dinero, fechaCorta, celularBonito, inicial, ICONOS } from '/app-citas/js/util.js?v=3d5da8da8c';
+import { esDuena, puede } from './estado.js?v=3d5da8da8c';
+import { nuevaCita, pastillaEstado } from './citas.js?v=3d5da8da8c';
 
 let pagina = 0, texto = '', filtroEtiqueta = 0;
 let ETIQUETAS = [];
