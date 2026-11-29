@@ -1,6 +1,6 @@
 // Notas rápidas del negocio (insumos por pedir, recados), compartidas por todo el equipo.
-import { api, html, pintar, $, toast, ocupado } from '/app-citas/js/util.js?v=3d5da8da8c';
-import { S, esDuena } from './estado.js?v=3d5da8da8c';
+import { api, html, pintar, $, toast, ocupado } from '/app-citas/js/util.js?v=618d04f7df';
+import { S, esDuena } from './estado.js?v=618d04f7df';
 
 export async function vista(v) {
   const { notas } = await api('/api/panel/notas');

@@ -1,7 +1,7 @@
 // Gestionar la cita con el enlace privado (/reservar/cita/#<token>): ver, reprogramar, cancelar.
-import { api, html, crudo, pintar, $, toast, ocupado, confirmar, hora, duracion, dinero, fechaLarga, ICONOS, hoyBogota, avatarAmpliable, activarAmpliar } from '/app-citas/js/util.js?v=3d5da8da8c';
-import { crearSelector } from './selector.js?v=3d5da8da8c';
-import { estadoPush, activarPush } from '/app-citas/js/push.js?v=3d5da8da8c';
+import { api, html, crudo, pintar, $, toast, ocupado, confirmar, hora, duracion, dinero, fechaLarga, ICONOS, hoyBogota, avatarAmpliable, activarAmpliar } from '/app-citas/js/util.js?v=618d04f7df';
+import { crearSelector } from './selector.js?v=618d04f7df';
+import { estadoPush, activarPush } from '/app-citas/js/push.js?v=618d04f7df';
 
 const app = $('#app');
 const bandeja = $('#bandeja');

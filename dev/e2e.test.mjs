@@ -455,6 +455,10 @@ test('cuentas: comisión congelada al cobrar, cada chica ve solo lo suyo y Erika
   assert.equal(dd.saldo, 400000);
   assert.equal(dd.cuotas_pagadas, 1);
   assert.ok(dd.proxima);
+  // Valores cerrados y grandes (préstamo de 60 millones a 120 cuotas)
+  const grande = await erika.pedir('/api/panel/deudas', { metodo: 'POST', datos: { nombre: 'Préstamo', persona: 'Natalia', total: 60000000, cuotas: 120, dia_pago: 20 } });
+  assert.equal(grande.status, 200, JSON.stringify(grande.cuerpo));
+  assert.equal((await erika.pedir('/api/panel/metas', { metodo: 'POST', datos: { nombre: 'Local propio', objetivo: 250000000 } })).status, 200);
 });
 
 test('nómina y cambios en la cita: adicionales en el momento, precio especial, comisión a mano, bonos, adelantos y pagos', async () => {

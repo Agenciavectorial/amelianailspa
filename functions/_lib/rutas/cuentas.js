@@ -11,7 +11,7 @@ import { leerAjustes } from '../reservas.js';
 export const METODOS_PAGO = ['efectivo', 'nequi', 'daviplata', 'tarjeta', 'transferencia', 'otro'];
 const COLOR = /^#[0-9a-fA-F]{6}$/;
 const quien = (s) => `${s.nombre} (#${s.id})`;
-const pesos = (x, campo, opc = {}) => v.entero(Number(x), campo, { min: 0, max: 100_000_000, ...opc });
+const pesos = (x, campo, opc = {}) => v.entero(Number(x), campo, { min: 0, max: 10_000_000_000, ...opc });
 const marcar = (db, s, accion, detalle = '') => db.prepare('INSERT INTO registro (quien, accion, cita_id, detalle) VALUES (?, ?, NULL, ?)').bind(quien(s), accion, detalle);
 
 /** Vuelve a calcular la comisión de los cobros de una cita (p. ej. después de cambiarle los servicios). Respeta las puestas a mano. */
@@ -491,7 +491,7 @@ export function rutasCuentas(r) {
   });
   r.post('/api/panel/metas/:id/aportes', 'propietaria', async ({ db, sesion, params, body }) => {
     const id = v.entero(Number(params.id), 'meta', { min: 1 });
-    const monto = v.entero(Number(body.monto), 'valor', { min: -100_000_000, max: 100_000_000 });
+    const monto = v.entero(Number(body.monto), 'valor', { min: -10_000_000_000, max: 10_000_000_000 });
     if (!monto) falla(400, 'Escribe el valor del aporte.');
     await db.batch([
       db.prepare('INSERT INTO meta_aportes (meta_id, fecha, monto, nota) SELECT id, ?, ?, ? FROM metas WHERE id = ?')

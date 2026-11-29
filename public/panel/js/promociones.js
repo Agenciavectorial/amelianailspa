@@ -1,7 +1,7 @@
 // Promociones (Erika): aparecen arriba en la app/página de reservas mientras estén vigentes.
-import { api, html, crudo, pintar, $, toast, ocupado, confirmar, abrirHoja, cerrarHoja, dinero, fechaLarga, ICONOS, foto, SITIO } from '/app-citas/js/util.js?v=3d5da8da8c';
-import { S } from './estado.js?v=3d5da8da8c';
-import { elegirMedio, campoFoto, conectarCampoFoto } from './galeria.js?v=3d5da8da8c';
+import { api, html, crudo, pintar, $, toast, ocupado, confirmar, abrirHoja, cerrarHoja, dinero, fechaLarga, ICONOS, foto, SITIO } from '/app-citas/js/util.js?v=618d04f7df';
+import { S } from './estado.js?v=618d04f7df';
+import { elegirMedio, campoFoto, conectarCampoFoto } from './galeria.js?v=618d04f7df';
 
 export async function vista(v) {
   const { promociones } = await api('/api/panel/promociones');
@@ -33,7 +33,7 @@ function editar(p, v, forzarNueva) {
       <div class="dos-col">
         <label class="campo"><span>Servicio o combo que se agenda</span><select name="servicio_id" required><option value="">Elige…</option>
           ${S.servicios.filter((s) => s.visible).map((s) => html`<option value="${s.id}" ${s.id === p.servicio_id ? crudo('selected') : ''}>${s.tipo === 'combo' ? '✨ ' : ''}${s.nombre}${s.precio != null ? ` · ${dinero(s.precio)}` : ''}</option>`)}</select></label>
-        <label class="campo"><span>Precio promo (COP)</span><input name="precio_promo" type="number" inputmode="numeric" min="0" step="1000" required value="${p.precio_promo ?? ''}"></label>
+        <label class="campo"><span>Precio promo (COP)</span><input name="precio_promo" type="number" inputmode="numeric" min="0" step="1" required value="${p.precio_promo ?? ''}"></label>
       </div>
       <div class="dos-col">
         <label class="campo"><span>Desde</span><input name="desde" type="date" value="${p.desde}"></label>

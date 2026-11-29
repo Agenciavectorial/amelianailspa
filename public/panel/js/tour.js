@@ -1,6 +1,6 @@
 // Tour corto la primera vez que cada persona entra (se puede saltar y volver a ver desde Mi cuenta).
-import { html, crudo, pintar, $, ICONOS } from '/app-citas/js/util.js?v=3d5da8da8c';
-import { S, esDuena, puede } from './estado.js?v=3d5da8da8c';
+import { html, crudo, pintar, $, ICONOS } from '/app-citas/js/util.js?v=618d04f7df';
+import { S, esDuena, puede } from './estado.js?v=618d04f7df';
 
 const clave = () => `amelia_tour_v1_${S.yo?.id}`;
 
