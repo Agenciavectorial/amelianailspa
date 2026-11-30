@@ -17,9 +17,9 @@ const escenas = [
 
 export default {
   id: 'reel',
-  pausa: 0.35,
-  dur_inicio: 2.2,
-  dur_cierre: 2,  // menos de 30 s en total
+  pausa: 0.15,
+  dur_inicio: 1.8,
+  dur_cierre: 1.6,  // menos de 30 s en total
   titulo: 'Ya tenemos nuestra app',
   subtitulo: 'Reserva e instálala en segundos',
   para: 'Amelia Nail Spa',
