@@ -1,0 +1,14 @@
+{
+  "r1": {
+    "parecido": 0.938,
+    "transcripcion": "¡Ya tenemos nueva página! Entra a milanailsba.com/reservar.\n\nAhí agendas en un minuto. Eliges tu servicio, con quién, el día y la hora.\n\nPones tu nombre y celular y ¡listo!"
+  },
+  "r2": {
+    "parecido": 1,
+    "transcripcion": "Toca instalar app. En Android se instala con un toque. Desde la app cambias o cancelas tu cita cuando quieras. Y te recordamos tu cita una hora antes."
+  },
+  "r3": {
+    "parecido": 1,
+    "transcripcion": "¿Tienes iPhone? En Safari toca compartir, agregar a inicio y agregar. ¡Listo! Te esperamos."
+  }
+}
