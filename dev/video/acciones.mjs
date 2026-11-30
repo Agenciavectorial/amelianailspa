@@ -532,6 +532,8 @@ const paso = (n, texto) => `<div style="display:flex;gap:12px;align-items:center
 export const reel = {
   async hola({ page, base, hasta }) {
     await page.goto(base + '/reservar/', { waitUntil: 'networkidle' });
+    // Que las fotos de arriba ya estén cargadas antes de bajar (si no, la del combo sale en blanco un instante).
+    await page.evaluate(() => Promise.all([...document.images].slice(0, 12).map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 4000); })))));
     await hasta(0.35);
     await bajar(page, 380, 1500);
   },
