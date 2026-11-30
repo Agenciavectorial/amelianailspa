@@ -5,17 +5,17 @@ import * as A from '../acciones.mjs';
 const escenas = [
   { id: 'r01', bloque: 'r1', capitulo: 'amelianailspa.com/reservar', texto: '¡Ya tenemos nueva página! Entra a amelianailspa punto com barra reservar.',
     accion: A.reel.direccion },
-  { id: 'r02', bloque: 'r1', capitulo: 'Agenda en un minuto', texto: 'Ahí agendas en un minuto: mira los combos y promociones, elige tu servicio, con quién, el día y la hora.',
+  { id: 'r02', bloque: 'r1', capitulo: 'Agenda en un minuto', texto: 'Ahí agendas en un minuto: eliges tu servicio, con quién, el día y la hora.',
     accion: A.reel.agendar },
-  { id: 'r03', bloque: 'r1', capitulo: 'Cita confirmada', texto: 'Pones tu nombre y tu celular, y tu cita queda confirmada.',
+  { id: 'r03', bloque: 'r1', capitulo: 'Cita confirmada', texto: 'Pones tu nombre y celular, ¡y listo!',
     accion: A.reel.datos },
-  { id: 'r04', bloque: 'r2', capitulo: 'Instala la app', texto: 'Ahora toca Instalar app. En Android se instala sola, con un toque.',
+  { id: 'r04', bloque: 'r2', capitulo: 'Instala la app', texto: 'Toca Instalar app. En Android se instala con un toque.',
     accion: A.reel.android },
-  { id: 'r05', bloque: 'r2', capitulo: 'Tus citas a la mano', texto: 'Con la app tienes tus citas a la mano: puedes cambiar el día o la hora, o cancelar, sin tener que escribirnos.',
+  { id: 'r05', bloque: 'r2', capitulo: 'Tus citas a la mano', texto: 'Desde la app cambias o cancelas tu cita cuando quieras.',
     accion: A.reel.beneficios },
-  { id: 'r06', bloque: 'r2', capitulo: 'Recordatorios', texto: 'Y activa los recordatorios: te avisamos el día de tu cita y una hora antes.',
+  { id: 'r06', bloque: 'r2', capitulo: 'Recordatorios', texto: 'Y te recordamos tu cita una hora antes.',
     accion: A.reel.avisos },
-  { id: 'r07', bloque: 'r3', capitulo: '¿Tienes iPhone?', texto: '¿Tienes iPhone? Abre la página en Safari, toca Compartir, luego Agregar a inicio y Agregar. ¡Listo, ya tienes la app! Te esperamos.',
+  { id: 'r07', bloque: 'r3', capitulo: '¿Tienes iPhone?', texto: '¿Tienes iPhone? En Safari toca Compartir, Agregar a inicio y Agregar. ¡Listo, te esperamos!',
     accion: A.reel.iphone, mantener: true },
 ];
 
