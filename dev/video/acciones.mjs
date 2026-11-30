@@ -517,40 +517,54 @@ export const pagina = {
 };
 
 // =====================================================================================
-// Reel para redes: la app de las clientas
+// Reel para redes: la app de las clientas (reservar + instalar en iPhone y Android)
 // =====================================================================================
-// Se graba sobre la página REAL (solo se navega: no se crea ninguna reserva), para mostrar servicios, fotos y
-// horarios verdaderos y no datos de prueba.
-const REAL = 'https://amelianailspa.com';
+// Se graba sobre la copia local de la app (catálogo, fotos y horario reales; las reservas son de prueba).
+async function tarjetaEnPantalla(page, h) {
+  await page.evaluate((x) => {
+    document.querySelectorAll('.__tarjeta').forEach((t) => t.remove());
+    const t = document.createElement('div'); t.className = '__tarjeta'; t.innerHTML = x; document.documentElement.appendChild(t);
+  }, h);
+}
+const quitarTarjeta = (page) => page.evaluate(() => document.querySelectorAll('.__tarjeta').forEach((t) => t.remove()));
+const paso = (n, texto) => `<div style="display:flex;gap:12px;align-items:center;text-align:left;background:#fff;border-radius:18px;padding:14px 16px;margin:10px 0;box-shadow:0 6px 20px rgba(122,100,148,.12);font-size:17px">
+  <span style="flex:none;width:32px;height:32px;border-radius:50%;background:#A98BBE;color:#fff;display:grid;place-items:center;font-weight:700">${n}</span><span>${texto}</span></div>`;
 export const reel = {
-  async hola({ page, hasta }) {
-    await page.goto(REAL + '/reservar/', { waitUntil: 'networkidle' });
+  async hola({ page, base, hasta }) {
+    await page.goto(base + '/reservar/', { waitUntil: 'networkidle' });
     await hasta(0.35);
-    await bajar(page, 380, 1800);
+    await bajar(page, 380, 1500);
   },
   async agendar({ page, hasta }) {
-    await tocar(page, page.locator('.servicio:has-text("Semipermanente") .servicio-marca').first(), { espera: 600 });
-    await tocar(page, '#btnSeguir', { centrar: false, espera: 900 });
+    await tocar(page, page.locator('.servicio .servicio-marca').first(), { espera: 500 });
+    await tocar(page, '#btnSeguir', { centrar: false, espera: 800 });
     await hasta(0.3);
     const cual = page.locator('.pro.cualquiera');
-    if (await cual.count()) await tocar(page, cual, { espera: 900 });
-    await tocar(page, page.locator('.dia').nth(1), { centrar: false, espera: 700 });
-    await hasta(0.65);
-    await tocar(page, page.locator('.turno').nth(2), { espera: 600 });
+    if (await cual.count()) await tocar(page, cual, { espera: 700 });
+    await tocar(page, page.locator('.dia').nth(1), { centrar: false, espera: 600 });
+    await hasta(0.7);
+    await tocar(page, page.locator('.turno').nth(2), { espera: 500 });
   },
-  async combos({ page, hasta }) {
-    await page.goto(REAL + '/reservar/', { waitUntil: 'networkidle' });
-    await bajar(page, 500, 1600);
-    await hasta(0.4);
-    await bajar(page, 700, 2400);
-    await hasta(0.8);
-    await bajar(page, -400, 1000);
-  },
-  async instalar({ page, hasta }) {
-    await arriba(page, 400);
+  async iphone({ page, base, hasta }) {
+    await page.goto(base + '/reservar/', { waitUntil: 'networkidle' });
     await page.evaluate(() => window.ameliaGuiaInstalar?.());
     await page.waitForSelector('.instalar-guia.abierta', { timeout: 4000 }).catch(() => {});
     await hasta(1);
+  },
+  async android({ page, hasta }) {
+    await page.evaluate(() => document.querySelector('.instalar-guia [data-cerrar], .instalar-guia .ig-cerrar')?.click());
+    await tarjetaEnPantalla(page, tarjeta(['En', 'Android'],
+      paso(1, 'Abre <strong>amelianailspa.com</strong> en Chrome') +
+      paso(2, 'Toca <strong>Instalar</strong> o el menú <strong>⋮</strong>') +
+      paso(3, 'Elige <strong>Agregar a pantalla principal</strong>')));
+    await hasta(1);
+  },
+  async cierre({ page, hasta }) {
+    await tarjetaEnPantalla(page, tarjeta(['Te esperamos', 'Amelia Nail Spa'],
+      `<div style="font-size:22px;font-weight:700;color:#7A6494;margin:8px 0 6px">amelianailspa.com</div>
+       <div style="font-size:16px;color:#6b6075">Reserva y descarga la app gratis</div>`));
+    await hasta(1);
+    await quitarTarjeta(page);
   },
 };
 

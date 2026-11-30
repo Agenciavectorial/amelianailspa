@@ -1,22 +1,25 @@
-// Reel corto para redes (Instagram, TikTok, estados): "Ya tenemos nuestra propia app".
+// Reel corto para redes (Instagram, TikTok, estados): "Ya tenemos la app" en menos de 30 segundos.
+// Muestra cómo reservar y cómo instalar la app en iPhone y en Android.
 import * as A from '../acciones.mjs';
 
 const escenas = [
-  { id: 'r01', bloque: 'r1', capitulo: 'Nuestra app', texto: '¡Hola, hermosa! Ya tenemos nuestra propia app.',
+  { id: 'r01', bloque: 'r1', capitulo: 'Nuestra app', texto: '¡Hola, hermosa! Ya tenemos la app de Amelia Nail Spa.',
     accion: A.reel.hola },
-  { id: 'r02', bloque: 'r1', capitulo: 'Agenda en un minuto', texto: 'Agenda tu cita en menos de un minuto: eliges tu servicio, con quién, y la hora que mejor te quede.',
+  { id: 'r02', bloque: 'r1', capitulo: 'Reserva en segundos', texto: 'Agenda en segundos: eliges tu servicio, con quién y la hora. ¡Listo!',
     accion: A.reel.agendar },
-  { id: 'r03', bloque: 'r1', capitulo: 'Servicios y diseños', texto: 'Mira nuestros servicios y diseños, y te recordamos tu cita para que no se te pase.',
-    accion: A.reel.combos },
-  { id: 'r04', bloque: 'r1', capitulo: 'amelianailspa.com', texto: 'Instálala gratis desde amelianailspa punto com. ¡Te esperamos para consentirte!', mantener: true,
-    accion: A.reel.instalar },
+  { id: 'r03', bloque: 'r1', capitulo: 'En iPhone', texto: 'En iPhone: abre amelianailspa punto com en Safari, toca Compartir y luego Agregar a inicio.',
+    accion: A.reel.iphone },
+  { id: 'r04', bloque: 'r1', capitulo: 'En Android', texto: 'En Android: toca Instalar, o el menú de tres puntos y Agregar a pantalla principal.',
+    accion: A.reel.android },
+  { id: 'r05', bloque: 'r1', capitulo: 'amelianailspa.com', texto: '¡Descárgala y te esperamos para consentirte!', mantener: true,
+    accion: A.reel.cierre },
 ];
 
 export default {
   id: 'reel',
-  pausa: 0.7,
+  pausa: 0.5,
   titulo: 'Ya tenemos nuestra app',
-  subtitulo: 'Agenda tu cita en un minuto',
+  subtitulo: 'Reserva e instálala en segundos',
   para: 'Amelia Nail Spa',
   escenas,
   bloques: [{ id: 'r1', escenas }],
