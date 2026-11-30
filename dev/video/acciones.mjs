@@ -517,57 +517,162 @@ export const pagina = {
 };
 
 // =====================================================================================
-// Reel para redes: la app de las clientas (reservar + instalar en iPhone y Android)
+// Reel para redes: la app de las clientas
 // =====================================================================================
-// Se graba sobre la copia local de la app (catálogo, fotos y horario reales; las reservas son de prueba).
-async function tarjetaEnPantalla(page, h) {
-  await page.evaluate((x) => {
-    document.querySelectorAll('.__tarjeta').forEach((t) => t.remove());
-    const t = document.createElement('div'); t.className = '__tarjeta'; t.innerHTML = x; document.documentElement.appendChild(t);
-  }, h);
+// Sin portada: arranca con la dirección de la página. Reserva completa en la app (copia local con el catálogo real),
+// instalar en Android con un toque, para qué sirve la app (cambiar o cancelar, recordatorios) y el paso a paso en iPhone
+// con una maqueta animada de Safari (toques visibles, sin textos largos).
+const ICONO_APP = '/app-citas/img/icono-192.png';
+const FUENTE = "font-family:'DM Sans',-apple-system,system-ui,sans-serif";
+async function maqueta(page, html, { fondo = 'transparent' } = {}) {
+  await page.evaluate(([h, f]) => {
+    document.querySelectorAll('.__maq').forEach((x) => x.remove());
+    const m = document.createElement('div');
+    m.className = '__maq';
+    m.style.cssText = `position:fixed;inset:0;z-index:2147483640;background:${f};`;
+    m.innerHTML = h;
+    document.documentElement.appendChild(m);
+  }, [html, fondo]);
 }
-const quitarTarjeta = (page) => page.evaluate(() => document.querySelectorAll('.__tarjeta').forEach((t) => t.remove()));
-const paso = (n, texto) => `<div style="display:flex;gap:12px;align-items:center;text-align:left;background:#fff;border-radius:18px;padding:14px 16px;margin:10px 0;box-shadow:0 6px 20px rgba(122,100,148,.12);font-size:17px">
-  <span style="flex:none;width:32px;height:32px;border-radius:50%;background:#A98BBE;color:#fff;display:grid;place-items:center;font-weight:700">${n}</span><span>${texto}</span></div>`;
+const quitarMaqueta = (page) => page.evaluate(() => document.querySelectorAll('.__maq').forEach((x) => x.remove()));
+const subir = (sel) => `@keyframes __sube{from{transform:translateY(100%)}to{transform:none}} ${sel}{animation:__sube .35s ease-out}`;
+const pop = '@keyframes __pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}';
+// Pantalla de inicio de un celular con íconos genéricos y el de Amelia apareciendo.
+const pantallaInicio = (android) => {
+  const colores = ['#F28B82', '#FBBC04', '#81C995', '#78D9EC', '#AECBFA', '#D7AEFB', '#FDCFE8', '#E6C9A8', '#CBF0F8', '#A7FFEB', '#FFD8A8'];
+  const icono = (c) => `<div style="display:grid;justify-items:center;gap:6px"><div style="width:58px;height:58px;border-radius:${android ? '50%' : '15px'};background:${c};opacity:.9"></div><div style="width:44px;height:7px;border-radius:4px;background:rgba(255,255,255,.55)"></div></div>`;
+  return `<style>${pop}</style>
+  <div style="position:absolute;inset:0;background:linear-gradient(160deg,#C9B3DA,#8E73A8 55%,#5E4570);${FUENTE}">
+    <div style="color:#fff;text-align:center;margin-top:70px;font-size:64px;font-weight:300">10:00</div>
+    <div style="color:rgba(255,255,255,.85);text-align:center;font-size:16px;margin-top:-4px">martes</div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:26px 10px;padding:46px 22px 0">
+      ${colores.map(icono).join('')}
+      <div style="display:grid;justify-items:center;gap:6px;animation:__pop .6s .2s both">
+        <img src="${ICONO_APP}" style="width:58px;height:58px;border-radius:${android ? '50%' : '15px'};box-shadow:0 0 0 4px rgba(255,255,255,.75),0 8px 24px rgba(0,0,0,.25)">
+        <div style="color:#fff;font-size:13px;font-weight:600">Amelia</div>
+      </div>
+    </div>
+  </div>`;
+};
+
 export const reel = {
-  async hola({ page, base, hasta }) {
+  async direccion({ page, base, hasta }) {
+    // Barra de dirección escribiendo la página
     await page.goto(base + '/reservar/', { waitUntil: 'networkidle' });
-    // Que las fotos de arriba ya estén cargadas antes de bajar (si no, la del combo sale en blanco un instante).
     await page.evaluate(() => Promise.all([...document.images].slice(0, 12).map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 4000); })))));
-    await hasta(0.35);
-    await bajar(page, 380, 1500);
+    await maqueta(page, `<div style="position:absolute;inset:0;background:#F7F4FA;${FUENTE}">
+      <div style="margin:60px 18px 0;background:#fff;border-radius:16px;padding:16px 18px;box-shadow:0 8px 30px rgba(122,100,148,.18);display:flex;gap:10px;align-items:center;font-size:19px;color:#2b2233">
+        <span style="color:#9b8fa6">🔒</span><span id="__url"></span><span style="width:2px;height:22px;background:#7A6494;animation:__cur 1s steps(1) infinite"></span></div>
+      <div style="text-align:center;margin-top:120px"><img src="${ICONO_APP}" style="width:96px;height:96px;border-radius:24px;box-shadow:0 10px 30px rgba(122,100,148,.3)">
+        <div style="font-family:'Playfair Display',serif;font-size:30px;font-weight:600;margin-top:16px;color:#2b2233">Nueva página</div></div>
+      <style>@keyframes __cur{50%{opacity:0}}</style></div>`);
+    const url = 'amelianailspa.com/reservar';
+    for (let i = 1; i <= url.length; i++) {
+      await page.evaluate((t) => { document.getElementById('__url').textContent = t; }, url.slice(0, i));
+      await page.waitForTimeout(55);
+    }
+    await hasta(0.85);
+    await quitarMaqueta(page);
   },
   async agendar({ page, hasta }) {
-    await tocar(page, page.locator('.servicio .servicio-marca').first(), { espera: 500 });
-    await tocar(page, '#btnSeguir', { centrar: false, espera: 800 });
+    await bajar(page, 420, 1100);
+    await bajar(page, 380, 1000);
     await hasta(0.3);
-    const cual = page.locator('.pro.cualquiera');
-    if (await cual.count()) await tocar(page, cual, { espera: 700 });
-    await tocar(page, page.locator('.dia').nth(1), { centrar: false, espera: 600 });
-    await hasta(0.7);
-    await tocar(page, page.locator('.turno').nth(2), { espera: 500 });
-  },
-  async iphone({ page, hasta }) {
     await arriba(page, 300);
-    await page.evaluate(() => window.ameliaGuiaInstalar?.());
-    await page.waitForSelector('.instalar-guia.abierta', { timeout: 4000 }).catch(() => {});
+    await tocar(page, page.locator('.servicio .servicio-marca').first(), { espera: 350 });
+    await tocar(page, '#btnSeguir', { centrar: false, espera: 600 });
+    await hasta(0.55);
+    const leidy = page.locator('.pro[data-slug="leidy"]');
+    await tocar(page, (await leidy.count()) ? leidy : page.locator('.pro').nth(1), { espera: 600 });
+    await tocar(page, page.locator('.dia').nth(1), { centrar: false, espera: 400 });
+    await hasta(0.85);
+    await tocar(page, page.locator('.turno').nth(2), { espera: 300 });
+  },
+  async datos({ page, hasta }) {
+    await tocar(page, '#btnSeguir', { centrar: false, espera: 500 });
+    await escribir(page, 'input[name="nombre"]', 'Laura Gómez', { retraso: 45 });
+    await escribir(page, 'input[name="celular"]', '3001234567', { retraso: 40 });
+    await page.locator('input[name="politica"]').check().catch(() => {});
+    await hasta(0.6);
+    await tocar(page, '#btnReservar', { centrar: false, espera: 900 });
     await hasta(1);
   },
   async android({ page, hasta }) {
-    // La guía de iPhone se quita al instante para que no se cruce con la tarjeta de Android.
-    await page.evaluate(() => document.querySelectorAll('.instalar-guia').forEach((x) => x.remove()));
-    await tarjetaEnPantalla(page, tarjeta(['En', 'Android'],
-      paso(1, 'Abre <strong>amelianailspa.com</strong> en Chrome') +
-      paso(2, 'Toca <strong>Instalar</strong> o el menú <strong>⋮</strong>') +
-      paso(3, 'Elige <strong>Agregar a pantalla principal</strong>')));
+    await arriba(page, 250);
+    await tocar(page, '#btnInstalar', { centrar: false, espera: 250 });
+    await page.evaluate(() => document.querySelectorAll('.instalar-guia, .hoja, .velo').forEach((x) => x.remove()));
+    await maqueta(page, `<style>${subir('.__hojaA')}</style>
+      <div style="position:absolute;inset:0;background:rgba(20,10,30,.45)"></div>
+      <div class="__hojaA" style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:26px 26px 0 0;padding:26px 24px 34px;${FUENTE}">
+        <div style="font-size:21px;font-weight:600;color:#202124">¿Instalar app?</div>
+        <div style="display:flex;gap:14px;align-items:center;margin:20px 0 26px"><img src="${ICONO_APP}" style="width:52px;height:52px;border-radius:50%">
+          <div><div style="font-size:17px;font-weight:600;color:#202124">Amelia</div><div style="font-size:14px;color:#5f6368">amelianailspa.com</div></div></div>
+        <div style="display:flex;justify-content:flex-end;gap:12px"><button style="border:0;background:none;color:#7A6494;font:600 16px system-ui;padding:12px 18px">Cancelar</button>
+          <button id="__instalarA" style="border:0;background:#7A6494;color:#fff;font:600 16px system-ui;padding:12px 26px;border-radius:999px">Instalar</button></div>
+      </div>`);
+    await hasta(0.4);
+    await tocar(page, '#__instalarA', { centrar: false, espera: 450 });
+    await maqueta(page, pantallaInicio(true));
     await hasta(1);
   },
-  async cierre({ page, hasta }) {
-    await tarjetaEnPantalla(page, tarjeta(['Te esperamos', 'Amelia Nail Spa'],
-      `<div style="font-size:22px;font-weight:700;color:#7A6494;margin:8px 0 6px">amelianailspa.com</div>
-       <div style="font-size:16px;color:#6b6075">Reserva y descarga la app gratis</div>`));
+  async beneficios({ page, base, hasta }) {
+    await quitarMaqueta(page);
+    const token = await page.evaluate(() => { try { return JSON.parse(localStorage.getItem('amelia_citas') || '[]').at(-1)?.token; } catch { return null; } });
+    await page.goto(`${base}/reservar/cita/#${token || ''}`, { waitUntil: 'networkidle' });
+    await hasta(0.35);
+    await tocar(page, '#reprogramar', { espera: 600 });
+    await hasta(0.7);
+    await tocar(page, page.locator('#selector .dia').nth(2), { centrar: false, espera: 500 }).catch(() => {});
     await hasta(1);
-    await quitarTarjeta(page);
+  },
+  async avisos({ page, hasta }) {
+    await page.reload({ waitUntil: 'networkidle' });
+    const b = page.locator('#activarAvisos, #instalarParaAvisos').first();
+    if (await b.count()) { await centrar(page, b); await page.evaluate(() => { const x = document.querySelector('#activarAvisos, #instalarParaAvisos'); x?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: x.getBoundingClientRect().x + 60, clientY: x.getBoundingClientRect().y + 30 })); }); }
+    await page.waitForTimeout(400);
+    const hora = await page.evaluate(() => (document.body.innerText.match(/\d{1,2}:\d{2}\s?[ap]\.\s?m\./) || ['10:00 a. m.'])[0]);
+    await maqueta(page, `<style>@keyframes __baja{from{transform:translateY(-130%)}to{transform:none}}</style>
+      <div style="position:absolute;left:12px;right:12px;top:14px;background:rgba(255,255,255,.97);border-radius:22px;padding:14px 16px;box-shadow:0 14px 40px rgba(40,20,60,.28);display:flex;gap:12px;align-items:flex-start;animation:__baja .45s ease-out;${FUENTE}">
+        <img src="${ICONO_APP}" style="width:40px;height:40px;border-radius:10px">
+        <div style="flex:1"><div style="display:flex;justify-content:space-between;font-size:14px;color:#2b2233"><strong>Amelia Nail Spa</strong><span style="color:#8a8094">ahora</span></div>
+          <div style="font-size:15px;color:#2b2233;margin-top:3px">⏰ Tu cita es en 1 hora</div>
+          <div style="font-size:14px;color:#6b6075">Con Leidy · ${hora}</div></div>
+      </div>`);
+    await hasta(1);
+  },
+  async iphone({ page, base, hasta }) {
+    // Maqueta de Safari: barra de abajo con Compartir → hoja → Agregar a inicio → Agregar → ícono en el inicio
+    await quitarMaqueta(page);
+    await page.goto(base + '/reservar/', { waitUntil: 'networkidle' });
+    await page.evaluate(() => document.querySelectorAll('.instalar-guia').forEach((x) => x.remove()));
+    await maqueta(page, `<div style="position:absolute;left:0;right:0;bottom:0;background:rgba(249,249,249,.97);border-top:1px solid #ddd;padding:10px 26px 26px;${FUENTE}">
+        <div style="background:#e9e9ee;border-radius:12px;text-align:center;padding:9px;font-size:15px;color:#333;margin-bottom:10px">amelianailspa.com</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;color:#0a84ff;font-size:24px">
+          <span>‹</span><span style="opacity:.4">›</span>
+          <button id="__compartir" style="border:0;background:none;color:#0a84ff;padding:4px 10px"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 11v8a2 2 0 002 2h10a2 2 0 002-2v-8"/></svg></button>
+          <span>⧉</span><span>☐</span></div></div>`);
+    await hasta(0.2);
+    await tocar(page, '#__compartir', { centrar: false, espera: 350 });
+    const fila = (t, icono, id = '') => `<div ${id ? `id="${id}"` : ''} style="display:flex;justify-content:space-between;align-items:center;background:#fff;padding:15px 18px;border-bottom:1px solid #eee;font-size:17px;color:#111">${t}<span style="font-size:20px;color:#555">${icono}</span></div>`;
+    await maqueta(page, `<style>${subir('.__hojaI')}</style><div style="position:absolute;inset:0;background:rgba(0,0,0,.3)"></div>
+      <div class="__hojaI" style="position:absolute;left:0;right:0;bottom:0;background:#f2f2f7;border-radius:16px 16px 0 0;padding:16px 14px 30px;${FUENTE}">
+        <div style="display:flex;gap:12px;align-items:center;padding:4px 6px 14px"><img src="${ICONO_APP}" style="width:46px;height:46px;border-radius:11px">
+          <div><div style="font-weight:600;font-size:16px">Amelia Nail Spa</div><div style="font-size:14px;color:#8a8a8e">amelianailspa.com</div></div></div>
+        <div style="border-radius:12px;overflow:hidden;margin-bottom:12px">${fila('Copiar', '⧉')}${fila('Agregar a favoritos', '☆')}</div>
+        <div style="border-radius:12px;overflow:hidden">${fila('Agregar a inicio', '⊞', '__agregarInicio')}${fila('Marcar', '✎')}</div>
+      </div>`);
+    await hasta(0.45);
+    await tocar(page, '#__agregarInicio', { centrar: false, espera: 350 });
+    await maqueta(page, `<style>${subir('.__dlg')}</style><div class="__dlg" style="position:absolute;inset:0;background:#f2f2f7;${FUENTE}">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:20px 18px;font-size:17px;background:#f9f9f9;border-bottom:1px solid #ddd">
+          <span style="color:#0a84ff">Cancelar</span><strong>Agregar a inicio</strong><button id="__agregar" style="border:0;background:none;color:#0a84ff;font:600 17px system-ui">Agregar</button></div>
+        <div style="display:flex;gap:14px;align-items:center;background:#fff;margin:26px 16px;border-radius:12px;padding:14px">
+          <img src="${ICONO_APP}" style="width:60px;height:60px;border-radius:14px"><div style="font-size:18px">Amelia<div style="font-size:14px;color:#8a8a8e">amelianailspa.com</div></div></div>
+      </div>`, { fondo: '#f2f2f7' });
+    await hasta(0.68);
+    await tocar(page, '#__agregar', { centrar: false, espera: 350 });
+    await maqueta(page, pantallaInicio(false));
+    await hasta(1);
   },
 };
 

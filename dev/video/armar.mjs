@@ -212,7 +212,7 @@ export async function armar(video, { chica, horizontal = false, borrador = false
   }
   if (cursor < t.total) capas.push({ ...capas[capas.length - 1], ini: cursor, fin: t.total });
   const DUR_INI = guion.dur_inicio ?? 3.4, DUR_FIN = guion.dur_cierre ?? 3.2; // el reel usa cortinillas más cortas
-  await cuadrosCortinilla(navegador, g, htmlCortinilla(g, horizontal, { tipo: 'inicio', titulo, subtitulo, para, foto }), path.join(tmp, 'inicio'), DUR_INI);
+  if (DUR_INI > 0) await cuadrosCortinilla(navegador, g, htmlCortinilla(g, horizontal, { tipo: 'inicio', titulo, subtitulo, para, foto }), path.join(tmp, 'inicio'), DUR_INI);
   await cuadrosCortinilla(navegador, g, htmlCortinilla(g, horizontal, { tipo: 'cierre' }), path.join(tmp, 'cierre'), DUR_FIN);
   await navegador.close();
 
@@ -248,7 +248,17 @@ export async function armar(video, { chica, horizontal = false, borrador = false
   // 5) Unir: cortinilla de inicio + centro (con voz) + cierre, con fundidos suaves
   const salida = path.join(dir, `${nombre}${sufijo}.mp4`);
   const F = 0.45;
-  ff(['-framerate', String(FPS), '-i', path.join(tmp, 'inicio', '%04d.png'),
+  if (DUR_INI === 0) {
+    // Sin portada (reel): el video arranca directo con la pantalla; solo lleva la cortinilla de cierre.
+    ff(['-i', centro, '-i', voz, '-framerate', String(FPS), '-i', path.join(tmp, 'cierre', '%04d.png'),
+      '-filter_complex',
+      `[0:v]setsar=1,fps=${FPS}[c];[2:v]format=yuv420p,setsar=1,fps=${FPS}[f];` +
+      `[c][f]xfade=transition=fade:duration=${F}:offset=${(t.total - F).toFixed(3)},format=yuv420p[v];` +
+      `[1:a]apad=pad_dur=${DUR_FIN + 1},afade=t=out:st=${(t.total + DUR_FIN - F - 0.8).toFixed(2)}:d=0.8[a]`,
+      '-map', '[v]', '-map', '[a]', '-t', (t.total + DUR_FIN - F).toFixed(3),
+      '-c:v', 'libx264', '-preset', borrador ? 'veryfast' : 'slow', '-crf', horizontal ? '24' : '25', '-profile:v', 'high', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', salida]);
+  } else ff(['-framerate', String(FPS), '-i', path.join(tmp, 'inicio', '%04d.png'),
     '-i', centro, '-i', voz,
     '-framerate', String(FPS), '-i', path.join(tmp, 'cierre', '%04d.png'),
     '-filter_complex',
@@ -262,7 +272,8 @@ export async function armar(video, { chica, horizontal = false, borrador = false
 
   // 6) Portada (cuadro de la cortinilla de inicio ya completa)
   const portada = path.join(dir, `${nombre}${sufijo}.jpg`);
-  ff(['-i', path.join(tmp, 'inicio', `${String(Math.round(DUR_INI * FPS) - 1).padStart(4, '0')}.png`), '-vf', `scale=${horizontal ? 960 : 540}:-2`, '-q:v', '4', portada]);
+  if (DUR_INI === 0) ff(['-ss', '2.5', '-i', salida, '-frames:v', '1', '-vf', `scale=${horizontal ? 960 : 540}:-2`, '-q:v', '4', portada]);
+  else ff(['-i', path.join(tmp, 'inicio', `${String(Math.round(DUR_INI * FPS) - 1).padStart(4, '0')}.png`), '-vf', `scale=${horizontal ? 960 : 540}:-2`, '-q:v', '4', portada]);
   if (!borrador) rmSync(tmp, { recursive: true, force: true });
   const dur = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', salida]).toString());
   const mb = Number(execFileSync('du', ['-k', salida]).toString().split('\t')[0]) / 1024;
