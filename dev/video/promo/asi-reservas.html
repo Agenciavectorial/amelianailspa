@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<link rel="stylesheet" href="estilo.css">
+<style>
+/* Portada */
+#s1 .foto { position: absolute; inset: -4%; background-size: cover; background-position: center; }
+#s1 .velo { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20,15,25,.6) 0%, rgba(20,15,25,.2) 32%, rgba(20,15,25,.7) 64%, rgba(20,15,25,.96) 100%); }
+#s1 .marca { position: absolute; left: 0; right: 0; top: 130px; text-align: center; font-size: 96px; color: var(--lila-hi); text-shadow: 0 4px 30px rgba(0,0,0,.6); }
+#s1 .txt { position: absolute; left: 0; right: 0; bottom: 300px; text-align: center; }
+#s1 .asi { font-size: 150px; line-height: .9; }
+#s1 .res { font-size: 200px; line-height: .95; filter: drop-shadow(0 20px 60px rgba(201,179,224,.4)); }
+#s1 .sub { margin-top: 34px; font-size: 56px; color: var(--lila-hi); }
+
+/* Pasos */
+.paso-t { position: absolute; left: 0; right: 0; top: 110px; text-align: center; padding: 0 30px; }
+.paso-t .k { font-size: 27px; color: var(--lila); }
+.paso-t h2 { margin-top: 22px; font-size: 96px; line-height: 1; display: flex; align-items: center; justify-content: center; gap: 26px; white-space: nowrap; }
+.paso-t h2 em { font-family: 'Playfair', serif; font-style: italic; font-weight: 500; text-transform: none; color: var(--lila-hi); }
+.num { flex: none; width: 112px; height: 112px; border-radius: 50%; background: var(--grad); color: #241a2e; font-family: 'Playfair', serif; font-weight: 900; font-size: 72px; line-height: 112px; text-align: center; box-shadow: 0 14px 40px rgba(169,139,190,.45); }
+#puntos { position: absolute; left: 0; right: 0; bottom: 58px; display: flex; justify-content: center; gap: 18px; }
+#puntos span { width: 74px; height: 12px; border-radius: 99px; background: rgba(201,179,224,.25); overflow: hidden; position: relative; }
+#puntos span i { position: absolute; inset: 0; width: 0; background: var(--grad); }
+#codigo { position: absolute; left: 50%; bottom: 210px; transform: translateX(-50%); }
+</style></head>
+<body>
+<div class="capa"><div class="fondo"></div><svg class="destellos" id="dest" viewBox="0 0 1480 2320"></svg></div>
+
+<section class="capa" id="s1">
+  <div class="foto" id="f1"></div>
+  <div class="velo"></div>
+  <p class="marca script" id="marca">Amelia Nail Spa</p>
+  <div class="txt" id="txt1">
+    <div class="asi disp" id="asi">Así</div>
+    <div class="res disp foil" id="res">reservas</div>
+    <p class="sub it" id="sub1">en 5 pasos, sin crear cuenta</p>
+  </div>
+</section>
+
+<section class="capa" id="medio">
+  <div class="paso-t" id="pt"><p class="k kick">Paso a paso</p><h2 class="disp" id="ph"></h2></div>
+  <div id="tel"><div class="pantalla"><img class="cap" id="cap" alt=""><div class="barra"></div></div></div>
+  <div class="chip" id="codigo">Te llega tu <b>código</b> y el <b>recordatorio</b></div>
+  <div id="puntos"><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span></div>
+</section>
+
+<section class="capa cierre" id="s5">
+  <div class="mosaico" id="mosaico"></div>
+  <div class="velo"></div>
+  <div class="centro">
+    <div class="logo"><img src="icon-512.png" alt=""></div>
+    <h2 class="disp"><span class="foil" id="ya">Reserva ya</span></h2>
+    <p class="sub it">en un minuto, sin llamar</p>
+    <div class="boton">amelianailspa.com</div>
+    <p class="paso">Toca <b>“Reservar”</b> y escoge tu servicio</p>
+    <p class="ig kick">@amelianailspa</p>
+  </div>
+</section>
+<div id="flash"></div>
+<div id="brillo"></div>
+<div class="grano"></div>
+
+<script src="comun.js"></script>
+<script>
+(async () => {
+  const PASO = 3.2, INI = 2.6;
+  const PASOS = [
+    { a: 6.0, b: 9.8, n: 1, t: 'Elige <em>tu servicio</em>' },
+    { a: 11.0, b: 12.9, n: 2, t: 'Elige <em>con quién</em>' },
+    { a: 13.2, b: 16.3, n: 3, t: 'Escoge <em>día y hora</em>' },
+    { a: 17.0, b: 20.2, n: 4, t: 'Pon tus <em>datos</em>' },
+    { a: 20.5, b: 21.0, n: 5, t: '¡Listo, <em>confirmada!</em>' },
+  ];
+  const FIN = INI + PASO * PASOS.length; // inicio del cierre
+  window.DURACION = +(FIN + 4).toFixed(1);
+  window.PORTADA = 2.0;
+
+  const PORT = ['acrilicas-1', 'manicure-semipermanente-1', 'press-on-6'].map((n) => `img/${n}-720.webp`);
+  const MOSAICO = ['press-on-5', 'acrilicas-2', 'manicure-semipermanente-6', 'dipping-3', 'acrilicas-1', 'forrado-2', 'manicure-semipermanente-1', 'sede-1', 'press-on-8',
+    'acrilicas-3', 'dipping-1', 'manicure-semipermanente-7', 'forrado-3', 'press-on-6', 'acrilicas-4'].map((n) => `img/${n}-720.webp`);
+  await Promise.all([...new Set([...PORT, ...MOSAICO])].map((f) => new Promise((ok) => { const i = new Image(); i.onload = ok; i.onerror = ok; i.src = f; })));
+  await document.fonts.ready;
+  const mos = $('#mosaico');
+  MOSAICO.forEach((f) => { const d = document.createElement('div'); d.style.backgroundImage = `url(${f})`; mos.append(d); });
+  const tiles = [...mos.children];
+  const svg = $('#dest'); destellos(svg);
+
+  const el = (id) => document.getElementById(id);
+  const s1 = el('s1'), f1 = el('f1'), marca = el('marca'), asi = el('asi'), res = el('res'), sub1 = el('sub1');
+  const medio = el('medio'), tel = el('tel'), cap = el('cap'), pt = el('pt'), ph = el('ph'), codigo = el('codigo');
+  const barras = [...document.querySelectorAll('#puntos i')], puntos = el('puntos');
+  const s5 = el('s5'), flash = el('flash'), brillo = el('brillo');
+  let pasoActual = -1, tCambio = 0;
+
+  window.dibujar = async (t) => {
+    svg.style.transform = `translate(${-40 + Math.sin(t * .3) * 30}px, ${-t * 12}px)`;
+    res.style.backgroundPosition = `${(t * 40) % 220}% 0`;
+    el('ya').style.backgroundPosition = `${(t * 40) % 220}% 0`;
+
+    // ===== Portada =====
+    const fin1 = eInOut(prog(t, INI - 0.35, INI + 0.1));
+    s1.style.opacity = 1 - fin1;
+    const iF = Math.min(PORT.length - 1, Math.floor(t / 0.75));
+    f1.style.backgroundImage = `url(${PORT[iF]})`;
+    f1.style.transform = `scale(${1.12 - (t - iF * 0.75) * 0.06})`;
+    marca.style.opacity = eOut(prog(t, 0.1, 0.5));
+    const ka = eBack(prog(t, 0.2, 0.55)); asi.style.opacity = clamp(ka * 1.5); asi.style.transform = `translateY(${(1 - ka) * 80}px)`;
+    const kr = prog(t, 0.65, 0.95);
+    const sh = t > 0.9 && t < 1.25 ? Math.sin(t * 90) * (1.25 - t) * 34 : 0;
+    res.style.opacity = kr > 0 ? 1 : 0; res.style.transform = `scale(${lerp(2.2, 1, eOut(kr))}) translate(${sh}px, ${sh * .4}px)`;
+    const ks = eOut(prog(t, 1.2, 1.6)); sub1.style.opacity = ks; sub1.style.transform = `translateY(${(1 - ks) * 40}px)`;
+
+    // ===== Pasos con el teléfono =====
+    const entra = eOut(prog(t, INI - 0.1, INI + 0.6));
+    const sale = eIn(prog(t, FIN - 0.35, FIN + 0.05));
+    medio.style.opacity = Math.min(prog(t, INI - 0.1, INI + 0.2), 1 - sale);
+    const j = clamp(Math.floor((t - INI) / PASO), 0, PASOS.length - 1);
+    const tp = clamp((t - INI - j * PASO) / PASO);
+    const P = PASOS[j];
+    if (j !== pasoActual) { pasoActual = j; tCambio = t; ph.innerHTML = `<span class="num">${P.n}</span><span>${P.t}</span>`; }
+    const pulso = j > 0 ? Math.sin(Math.PI * prog(t, tCambio, tCambio + 0.4)) * 0.035 : 0;
+    tel.style.transform = `translateY(${(1 - entra) * 600}px) scale(${(0.86 + 0.14 * entra) * (1 - pulso)}) rotate(${(1 - entra) * 5}deg)`;
+    if (t >= INI - 0.1) await cargarImg(cap, cuadroApp(P.a + (P.b - P.a) * Math.min(1, tp * 1.05)));
+    const kt = eOut(prog(t, tCambio, tCambio + 0.4));
+    ph.style.opacity = kt; ph.style.transform = `translateX(${(1 - kt) * 120}px)`;
+    const num = ph.querySelector('.num'); if (num) num.style.transform = `scale(${0.4 + 0.6 * eBack(prog(t, tCambio + 0.05, tCambio + 0.45))})`;
+    const vt = ventana(t, INI + 0.2, FIN - 0.1, 0.4);
+    pt.style.opacity = vt; pt.style.transform = `translateY(${(1 - vt) * 50}px)`;
+    barras.forEach((b, i) => { b.style.width = (i < j ? 100 : i === j ? tp * 100 : 0) + '%'; });
+    puntos.style.opacity = vt;
+    const kc = j === 4 ? eBack(prog(t, tCambio + 0.5, tCambio + 0.95)) : 0;
+    codigo.style.opacity = clamp(kc * 1.5) * (1 - sale); codigo.style.transform = `translate(-50%, ${(1 - kc) * 50}px)`;
+    flash.style.opacity = (j === 4 ? Math.max(0, 1 - prog(t, tCambio, tCambio + 0.3)) * (t >= tCambio ? .35 : 0) : 0) + Math.max(0, 1 - prog(t, FIN, FIN + .35)) * (t >= FIN ? .7 : 0);
+
+    // ===== Cierre =====
+    s5.style.opacity = eOut(prog(t, FIN - 0.1, FIN + 0.3));
+    tiles.forEach((d, i) => { const k = eOut(prog(t, FIN + i * 0.035, FIN + 0.6 + i * 0.035)); d.style.opacity = k; d.style.transform = `scale(${1.15 - .15 * k}) translateY(${-(t - FIN) * 18}px)`; });
+    [...document.querySelectorAll('#s5 .centro > *')].forEach((e, i) => { const k = eBack(prog(t, FIN + 0.2 + i * 0.1, FIN + 0.75 + i * 0.1)); e.style.opacity = clamp(k * 1.4); e.style.transform = `translateY(${(1 - k) * 70}px)`; });
+    const kb = t > FIN ? prog(t, FIN + 0.9, FIN + 1.9) : (t > 0.9 && t < 2.0 ? prog(t, 0.95, 1.9) : 0);
+    brillo.style.left = lerp(-400, 1300, eInOut(kb)) + 'px'; brillo.style.opacity = kb > 0 && kb < 1 ? 1 : 0;
+  };
+  await window.dibujar(0);
+  window.listo = true;
+})();
+</script>
+</body></html>
