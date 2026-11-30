@@ -211,7 +211,7 @@ export async function armar(video, { chica, horizontal = false, borrador = false
     cursor = finEscena;
   }
   if (cursor < t.total) capas.push({ ...capas[capas.length - 1], ini: cursor, fin: t.total });
-  const DUR_INI = 3.4, DUR_FIN = 3.2;
+  const DUR_INI = guion.dur_inicio ?? 3.4, DUR_FIN = guion.dur_cierre ?? 3.2; // el reel usa cortinillas más cortas
   await cuadrosCortinilla(navegador, g, htmlCortinilla(g, horizontal, { tipo: 'inicio', titulo, subtitulo, para, foto }), path.join(tmp, 'inicio'), DUR_INI);
   await cuadrosCortinilla(navegador, g, htmlCortinilla(g, horizontal, { tipo: 'cierre' }), path.join(tmp, 'cierre'), DUR_FIN);
   await navegador.close();

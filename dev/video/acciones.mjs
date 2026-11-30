@@ -545,14 +545,15 @@ export const reel = {
     await hasta(0.7);
     await tocar(page, page.locator('.turno').nth(2), { espera: 500 });
   },
-  async iphone({ page, base, hasta }) {
-    await page.goto(base + '/reservar/', { waitUntil: 'networkidle' });
+  async iphone({ page, hasta }) {
+    await arriba(page, 300);
     await page.evaluate(() => window.ameliaGuiaInstalar?.());
     await page.waitForSelector('.instalar-guia.abierta', { timeout: 4000 }).catch(() => {});
     await hasta(1);
   },
   async android({ page, hasta }) {
-    await page.evaluate(() => document.querySelector('.instalar-guia [data-cerrar], .instalar-guia .ig-cerrar')?.click());
+    // La guía de iPhone se quita al instante para que no se cruce con la tarjeta de Android.
+    await page.evaluate(() => document.querySelectorAll('.instalar-guia').forEach((x) => x.remove()));
     await tarjetaEnPantalla(page, tarjeta(['En', 'Android'],
       paso(1, 'Abre <strong>amelianailspa.com</strong> en Chrome') +
       paso(2, 'Toca <strong>Instalar</strong> o el menú <strong>⋮</strong>') +
