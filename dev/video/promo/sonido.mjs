@@ -27,16 +27,14 @@ const ESTILO_PROMO = ESTILO.replace('tranquila,', 'alegre,') +
 const PIEZAS = {
   'ya-tenemos-app': {
     musica: 'feel-good-feel.mp3', // FreePD · "Feel Good Feel"
-    // Cortes medidos a mano en los silencios del audio generado (el corte automático se corría una frase).
-    // Si se regenera la voz con --forzar, hay que quitarlos o volver a medirlos.
-    cortes: [1.7, 4.98, 9.94, 11.9, 15.8],
     frases: [
       { en: 0.3, texto: '¡Ya tenemos app!' },
       { en: 2.7, texto: 'Amelia Nail Spa, ahora en tu celular.' },
       { en: 6.5, texto: 'Reservas en segundos: con quién, día y hora.' },
-      { en: 10.3, texto: 'Y te recordamos tu cita.' },
-      { en: 12.8, texto: 'Instálala gratis, en Android o en iPhone.' },
-      { en: 17.7, texto: 'Entra a amelianailspa punto com.' },
+      { en: 12.7, texto: 'En Android, toca Instalar app, ¡y listo!' },
+      { en: 16.8, texto: 'En iPhone, abre Safari, toca Compartir, Agregar a inicio y Agregar.' },
+      { en: 23.7, texto: 'Y activa la campanita: te recordamos tu cita un día antes y una hora antes.' },
+      { en: 28.9, texto: 'Entra a amelianailspa punto com.' },
     ],
   },
   'asi-reservas': {

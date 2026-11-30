@@ -40,6 +40,7 @@
   <div class="tit" id="titA"><p class="k kick">Ahora en tu celular</p><h2 class="disp">Tu spa en tu <em>pantalla</em></h2></div>
   <div class="tit" id="titB"><p class="k kick">Todo desde la app</p><h2 class="disp" id="titBh"></h2></div>
   <div class="tit" id="titC"><p class="k kick">Gratis · sin tiendas</p><h2 class="disp" id="titCh"></h2></div>
+  <div class="tit" id="titD"><p class="k kick">Nunca olvides tu cita</p><h2 class="disp" id="titDh"></h2></div>
   <div id="tel"><div class="pantalla">
     <div id="inicio">
       <div class="fecha">martes 1 de diciembre</div>
@@ -54,6 +55,7 @@
   </div></div>
   <div class="chips" id="chipsB"><span class="chip">Reserva <b>24/7</b></span><span class="chip">Te <b>recordamos</b></span><span class="chip">Sin <b>llamar</b></span></div>
   <div class="chips" id="chipsC"><span class="chip" id="chipC"></span></div>
+  <div class="chips" id="chipsD"><span class="chip" id="chipD"></span></div>
 </section>
 
 <section class="capa cierre" id="s5">
@@ -75,8 +77,9 @@
 <script src="comun.js"></script>
 <script>
 (async () => {
-  const T = { s2: 2.5, toque: 5.0, abre: 5.15, s3: 6.4, s4: 12.6, s5: 17.4 };
-  window.DURACION = 22;
+  // s4: instalar (Android y luego iPhone) · s6: recordatorios · s5: cierre
+  const T = { s2: 2.5, toque: 5.0, abre: 5.15, s3: 6.4, s4: 12.6, s6: 23.6, s5: 28.6 };
+  window.DURACION = 33.2;
 
   const GANCHO = ['acrilicas-1', 'manicure-semipermanente-1', 'press-on-6', 'acrilicas-3', 'dipping-1', 'press-on-5', 'sede-3', 'acrilicas-1'].map((n) => `img/${n}-720.webp`);
   const MOSAICO = ['acrilicas-1', 'acrilicas-2', 'manicure-semipermanente-1', 'press-on-6', 'dipping-3', 'acrilicas-3', 'forrado-2', 'sede-1', 'press-on-5',
@@ -96,21 +99,29 @@
   const s1 = el('s1'), f1 = el('f1'), ya = el('ya'), appT = el('appT'), marca = el('marca'), flash = el('flash'), medio = el('medio'), tel = el('tel');
   const inicio = el('inicio'), ic = el('ic'), onda = el('onda'), cap = el('cap'), s5 = el('s5'), brillo = el('brillo');
   const titA = el('titA'), titB = el('titB'), titC = el('titC'), titBh = el('titBh'), titCh = el('titCh'), chipC = el('chipC');
+  const titD = el('titD'), titDh = el('titDh'), chipD = el('chipD'), chipsD = el('chipsD');
   const chipsB = [...el('chipsB').children], chipsC = el('chipsC');
   const IC_X = 42 + (516 / 4) * 1 + (516 / 8) - 75, IC_Y = 400 + (110 + 46) * 2 - 20; // celda (col 2, fila 3)
 
   // Fragmentos de la grabación de la app [a, b] (segundos) con su titular.
+  // Tiempos de la grabación actual de la app (dev/video/salida/reel/pantalla.mp4, guion del reel).
   const SEG_B = [
-    { a: 6.0, b: 8.6, t: 'Reserva en <em>segundos</em>' },
-    { a: 11.0, b: 12.5, t: 'Elige <em>con quién</em>' },
-    { a: 13.4, b: 15.7, t: 'Escoge <em>día y hora</em>' },
-    { a: 20.5, b: 21.0, t: 'Tu cita <em>confirmada</em>' },
+    { a: 6.3, b: 9.3, t: 'Reserva en <em>segundos</em>' },
+    { a: 9.9, b: 11.0, t: 'Elige <em>con quién</em>' },
+    { a: 11.2, b: 13.0, t: 'Escoge <em>día y hora</em>' },
+    { a: 17.5, b: 18.1, t: 'Tu cita <em>confirmada</em>' },
   ];
   const SEG_C = [
-    { a: 21.9, b: 23.6, t: 'Instálala <em>gratis</em>', c: 'Android · toca <b>Instalar</b>' },
-    { a: 55.4, b: 57.2, t: '¿Tienes <em>iPhone?</em>', c: 'Safari · toca <b>Compartir</b>' },
-    { a: 58.0, b: 60.4, t: '¿Tienes <em>iPhone?</em>', c: 'Luego <b>Agregar a inicio</b>' },
-    { a: 61.0, b: 62.2, t: '¡Lista en tu <em>pantalla!</em>', c: 'Ábrela con <b>un toque</b>' },
+    { a: 18.5, b: 20.4, t: '¿Tienes <em>Android?</em>', c: 'Toca <b>Instalar app</b>' },
+    { a: 20.5, b: 22.0, t: '¿Tienes <em>Android?</em>', c: '¡Listo, <b>con un toque!</b>' },
+    { a: 31.3, b: 32.9, t: '¿Tienes <em>iPhone?</em>', c: '1 · En Safari toca <b>Compartir</b>' },
+    { a: 33.0, b: 34.7, t: '¿Tienes <em>iPhone?</em>', c: '2 · Toca <b>Agregar a inicio</b>' },
+    { a: 35.0, b: 36.7, t: '¿Tienes <em>iPhone?</em>', c: '3 · Toca <b>Agregar</b>' },
+    { a: 37.0, b: 38.6, t: '¡Lista en tu <em>pantalla!</em>', c: 'Ábrela con <b>un toque</b>' },
+  ];
+  const SEG_D = [
+    { a: 27.9, b: 29.8, t: 'Activa los <em>recordatorios</em>', c: 'Toca la <b>🔔 campanita</b>' },
+    { a: 29.9, b: 31.0, t: 'Te avisamos <em>antes</em>', c: 'Un día antes y <b>1 hora antes</b>' },
   ];
   const tramo = (segs, t, ini, fin) => {
     const tot = segs.reduce((x, s) => x + (s.b - s.a), 0);
@@ -165,7 +176,7 @@
     let src = null;
     if (t >= T.abre && t < T.s3) {
       const ka = eInOut(prog(t, T.abre, T.abre + 0.5));
-      src = cuadroApp(0.3);
+      src = cuadroApp(5.6);
       const x0 = IC_X, y0 = IC_Y, w0 = 150, h0 = 150;
       cap.style.clipPath = `inset(${lerp(y0 - 14, 0, ka)}px ${lerp(600 - x0 - w0, 0, ka)}px ${lerp(1298 - (y0 - 14) - h0, 0, ka)}px ${lerp(x0, 0, ka)}px round ${lerp(36, 0, ka)}px)`;
       cap.style.opacity = 1;
@@ -173,24 +184,31 @@
       const { s, j } = tramo(SEG_B, t, T.s3, T.s4);
       src = cuadroApp(s); cap.style.clipPath = 'none'; cap.style.opacity = 1;
       poner(titBh, SEG_B[j].t, t, 'B');
-    } else if (t >= T.s4) {
-      const { s, j } = tramo(SEG_C, t, T.s4, T.s5);
+    } else if (t >= T.s4 && t < T.s6) {
+      const { s, j } = tramo(SEG_C, t, T.s4, T.s6);
       src = cuadroApp(s); cap.style.clipPath = 'none'; cap.style.opacity = 1;
       poner(titCh, SEG_C[j].t, t, 'C'); poner(chipC, SEG_C[j].c, t, 'cC');
+    } else if (t >= T.s6) {
+      const { s, j } = tramo(SEG_D, t, T.s6, T.s5);
+      src = cuadroApp(s); cap.style.clipPath = 'none'; cap.style.opacity = 1;
+      poner(titDh, SEG_D[j].t, t, 'D'); poner(chipD, SEG_D[j].c, t, 'cD');
     } else { cap.style.opacity = 0; }
     if (src) await cargarImg(cap, src);
 
     // Titulares y chips
-    const vA = ventana(t, T.s2 + 0.3, T.s3 - 0.05, 0.4), vB = ventana(t, T.s3 + 0.05, T.s4 - 0.05, 0.4), vC = ventana(t, T.s4 + 0.05, T.s5 - 0.2, 0.4);
-    [[titA, vA], [titB, vB], [titC, vC]].forEach(([e, v]) => { e.style.opacity = v; e.style.transform = `translateY(${(1 - v) * 50}px)`; });
-    for (const [e, k0, ini] of [[titBh, 'B', T.s3], [titCh, 'C', T.s4]]) {
+    const vA = ventana(t, T.s2 + 0.3, T.s3 - 0.05, 0.4), vB = ventana(t, T.s3 + 0.05, T.s4 - 0.05, 0.4), vC = ventana(t, T.s4 + 0.05, T.s6 - 0.05, 0.4), vD = ventana(t, T.s6 + 0.05, T.s5 - 0.2, 0.4);
+    [[titA, vA], [titB, vB], [titC, vC], [titD, vD]].forEach(([e, v]) => { e.style.opacity = v; e.style.transform = `translateY(${(1 - v) * 50}px)`; });
+    for (const [e, k0, ini] of [[titBh, 'B', T.s3], [titCh, 'C', T.s4], [titDh, 'D', T.s6]]) {
       const k = cambio[k0] && cambio[k0] > ini + 0.2 ? eOut(prog(t, cambio[k0], cambio[k0] + 0.35)) : 1;
       e.style.opacity = k; e.style.transform = `translateY(${(1 - k) * 30}px)`;
     }
     chipsB.forEach((c, i) => { const k = eBack(prog(t, T.s3 + 0.5 + i * 0.25, T.s3 + 0.95 + i * 0.25)) * (1 - eIn(prog(t, T.s4 - 0.3, T.s4))); c.style.opacity = clamp(k * 1.5); c.style.transform = `translateY(${(1 - k) * 60}px)`; });
     const kcc = cambio.cC ? eBack(prog(t, cambio.cC, cambio.cC + 0.4)) : 0;
-    chipsC.style.opacity = t >= T.s4 ? clamp(kcc * 1.5) * (1 - eIn(prog(t, T.s5 - 0.35, T.s5))) : 0;
+    chipsC.style.opacity = t >= T.s4 && t < T.s6 ? clamp(kcc * 1.5) * (1 - eIn(prog(t, T.s6 - 0.3, T.s6))) : 0;
     chipsC.style.transform = `translateY(${(1 - kcc) * 50}px)`;
+    const kcd = cambio.cD ? eBack(prog(t, cambio.cD, cambio.cD + 0.4)) : 0;
+    chipsD.style.opacity = t >= T.s6 ? clamp(kcd * 1.5) * (1 - eIn(prog(t, T.s5 - 0.35, T.s5))) : 0;
+    chipsD.style.transform = `translateY(${(1 - kcd) * 50}px)`;
 
     // ===== Escena 5: mosaico + DESCÁRGALA =====
     s5.style.opacity = eOut(prog(t, T.s5 - 0.1, T.s5 + 0.3));
