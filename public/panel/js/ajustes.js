@@ -1,11 +1,11 @@
 // Secciones "Horario y festivos", "Reglas de reserva" y "Mi cuenta".
-import { api, html, crudo, pintar, $, $$, toast, ocupado, abrirHoja, cerrarHoja, hhmm, aMin, fechaLarga, DIAS, ICONOS } from '/app-citas/js/util.js?v=60d4b06f7d';
-import { S, recargar, esDuena, puede, colab, moduloActivo } from './estado.js?v=60d4b06f7d';
-import { editorHorario, urlFeed } from './equipo.js?v=60d4b06f7d';
-import { salir } from './main.js?v=60d4b06f7d';
-import { estadoPush, activarPush, desactivarPush } from '/app-citas/js/push.js?v=60d4b06f7d';
-import { ACENTOS, aplicarAcento } from '/app-citas/js/util.js?v=60d4b06f7d';
-import { elegirMedio } from './galeria.js?v=60d4b06f7d';
+import { api, html, crudo, pintar, $, $$, toast, ocupado, abrirHoja, cerrarHoja, hhmm, aMin, fechaLarga, DIAS, ICONOS } from '/app-citas/js/util.js?v=6a26181f23';
+import { S, recargar, esDuena, puede, colab, moduloActivo } from './estado.js?v=6a26181f23';
+import { editorHorario, urlFeed } from './equipo.js?v=6a26181f23';
+import { salir } from './main.js?v=6a26181f23';
+import { estadoPush, activarPush, desactivarPush } from '/app-citas/js/push.js?v=6a26181f23';
+import { ACENTOS, aplicarAcento } from '/app-citas/js/util.js?v=6a26181f23';
+import { elegirMedio } from './galeria.js?v=6a26181f23';
 
 const COLORES = ['#C2185B', '#00897B', '#F57C00', '#3949AB', '#7A6494', '#8E5579', '#2E7D5B', '#0277BD', '#6D4C41', '#AD1457'];
 
@@ -149,9 +149,9 @@ async function vistaReglas(v) {
       <div class="dos-col">
         <label class="campo"><span>Reservas en línea por celular al día</span><input name="max_reservas_celular_dia" type="number" min="1" max="50" value="${a.max_reservas_celular_dia || 3}">
           <span class="ayuda">Freno contra reservas falsas. El panel no tiene límite.</span></label>
-        <label class="campo"><span>Gasto hormiga: gastos de hasta (COP)</span><input name="hormiga_umbral" type="number" min="1000" step="1" value="${a.hormiga_umbral || 20000}"></label>
+        <label class="campo"><span>Gasto hormiga: gastos de hasta (COP)</span><input name="hormiga_umbral" type="text" data-pesos inputmode="numeric" autocomplete="off" value="${a.hormiga_umbral || 20000}"></label>
       </div>
-      <label class="campo"><span>Avisar de gastos hormiga cuando sumen (COP)</span><input name="hormiga_alerta" type="number" min="1000" step="1" value="${a.hormiga_alerta || 150000}"></label>
+      <label class="campo"><span>Avisar de gastos hormiga cuando sumen (COP)</span><input name="hormiga_alerta" type="text" data-pesos inputmode="numeric" autocomplete="off" value="${a.hormiga_alerta || 150000}"></label>
       <label class="campo"><span>Dirección</span><input name="direccion" maxlength="200" value="${a.direccion}"></label>
       <div class="dos-col">
         <label class="campo"><span>Enlace para reseñas en Google</span><input name="resena_url" type="url" maxlength="300" value="${a.resena_url || ''}">
@@ -188,7 +188,7 @@ async function vistaReglas(v) {
     p.style.setProperty('--portada', portada ? `url("${portada}")` : 'none');
     p.style.setProperty('--fondo', ACENTOS[acento].deep);
   };
-  const { aplicarEstilos } = await import('./estado.js?v=60d4b06f7d');
+  const { aplicarEstilos } = await import('./estado.js?v=6a26181f23');
   aplicarEstilos(v);
   previa();
   $('#apTitulo').oninput = previa;
@@ -326,15 +326,15 @@ async function vistaCuenta(v) {
       try { await api('/api/auth/cambiar-pin', { metodo: 'POST', datos: Object.fromEntries(new FormData(e.target)) }); e.target.reset(); toast('PIN cambiado', 'ok'); } catch (x) { toast(x.message, 'error'); }
     });
   };
-  import('./descargar.js?v=60d4b06f7d').then((d) => d.activarDescarga(v));
+  import('./descargar.js?v=6a26181f23').then((d) => d.activarDescarga(v));
   api('/api/auth/sesiones').then(({ sesiones }) => pintar($('#misSesiones'), html`<div class="lista-respaldos">${sesiones.map((x) => html`
     <div class="fila-respaldo"><span><strong>${x.dispositivo}${x.esta ? ' (este)' : ''}</strong><small>Entró ${x.creado.slice(0, 10)} · último uso ${new Date(x.ultimo_uso).toLocaleDateString('es-CO')}</small></span></div>`)}</div>`)).catch(() => {});
   $('#cerrarOtras').onclick = (e) => ocupado(e.currentTarget, async () => {
     try { const r = await api('/api/auth/cerrar-otras', { metodo: 'POST', datos: {} }); toast(r.cerradas ? `Se cerraron ${r.cerradas} sesiones` : 'No había otras sesiones abiertas', 'ok'); vistaCuenta(v); } catch (x) { toast(x.message, 'error'); }
   });
   $('#salir').onclick = salir;
-  $('#verTour').onclick = () => import('./tour.js?v=60d4b06f7d').then((t) => t.mostrarTour());
-  const { aplicarEstilos } = await import('./estado.js?v=60d4b06f7d');
+  $('#verTour').onclick = () => import('./tour.js?v=6a26181f23').then((t) => t.mostrarTour());
+  const { aplicarEstilos } = await import('./estado.js?v=6a26181f23');
   aplicarEstilos(v);
   $('#cambiarFoto').onclick = async () => {
     const m = await elegirMedio({ titulo: 'Mi foto' });

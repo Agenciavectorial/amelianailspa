@@ -1,8 +1,8 @@
 // Agenda: vista día (columnas por colaboradora) y semana (una colaboradora), con citas y bloqueos.
-import { api, html, crudo, pintar, $, $$, abrirHoja, cerrarHoja, hora, horaCorta, fechaLarga, fechaCorta, DIAS_CORTOS, fechaD, sumarDias, diaSemana, inicial, ICONOS, toast } from '/app-citas/js/util.js?v=60d4b06f7d';
-import { S, esDuena, puede, colab, conAgenda, horarioSpa, rangoColab, aplicarEstilos } from './estado.js?v=60d4b06f7d';
-import { verCita, nuevaCita, nuevoBloqueo, verBloqueo, cobrar, pastillaEstado } from './citas.js?v=60d4b06f7d';
-import { enviar, textoPlantilla, datosCita } from './mensajes.js?v=60d4b06f7d';
+import { api, html, crudo, pintar, $, $$, abrirHoja, cerrarHoja, hora, horaCorta, fechaLarga, fechaCorta, DIAS_CORTOS, fechaD, sumarDias, diaSemana, inicial, ICONOS, toast, confirmar } from '/app-citas/js/util.js?v=6a26181f23';
+import { S, esDuena, puede, colab, conAgenda, horarioSpa, rangoColab, aplicarEstilos } from './estado.js?v=6a26181f23';
+import { verCita, nuevaCita, nuevoBloqueo, verBloqueo, cobrar, pastillaEstado } from './citas.js?v=6a26181f23';
+import { enviar, textoPlantilla, datosCita } from './mensajes.js?v=6a26181f23';
 
 const PX = 1.5; // píxeles por minuto
 let estado = null;
@@ -166,6 +166,8 @@ function pintarTarjetas({ citas, bloqueos }) {
       return enviar(c.clienta_celular, textoPlantilla(clave, datosCita({ ...c, colaboradora_nombre: co?.nombre })), { cita_id: c.id, tipo: clave });
     }
     if (acc === 'asistio') {
+      if (c.estado !== 'asistio' && c.fecha > S.hoy
+        && !(await confirmar('Esta cita aún no llega', `Es del ${fechaLarga(c.fecha)}. ¿Marcar que llegó de todas formas?`, { si: 'Sí, marcar' }))) return;
       try {
         await api(`/api/panel/citas/${c.id}`, { metodo: 'PATCH', datos: { accion: 'estado', estado: c.estado === 'asistio' ? 'confirmada' : 'asistio' } });
         toast(c.estado === 'asistio' ? 'Marcada como pendiente' : '¡Listo! Llegó a su cita', 'ok');

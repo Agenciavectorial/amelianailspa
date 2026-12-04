@@ -1021,6 +1021,8 @@ test('navegador: panel de Erika (computador y celular) y de una colaboradora', {
     await p.waitForSelector('[data-accion="asistio"]');
     await p.screenshot({ path: CAPTURAS + 'panel-4-cita.png' });
     await p.click('[data-accion="asistio"]');
+    // Cita de un día futuro: pide confirmar (se permite marcarla igual).
+    await p.click('.hoja [data-si]', { timeout: 1500 }).catch(() => {});
     await p.waitForTimeout(800);
     assert.ok(await p.$('.ag-cita.estado-asistio'), 'quedó marcada como asistió');
     await p.goto(`${base}/panel/#/equipo`);
@@ -1316,6 +1318,7 @@ for (const [nombre, disp] of [['iPhone 13', 'iPhone 13'], ['Android 360 px', 'Ga
       const primera = await p.$('.tarjeta-cita:has([data-accion="asistio"]:not([aria-pressed="true"]))');
       const idCita = await primera.getAttribute('data-cita');
       await p.click(`.tarjeta-cita[data-cita="${idCita}"] [data-accion="asistio"]`);
+      await p.click('.hoja [data-si]', { timeout: 1500 }).catch(() => {});
       await p.waitForSelector(`.tarjeta-cita[data-cita="${idCita}"] [data-accion="asistio"][aria-pressed="true"]`);
       // Cobrar
       await p.click(`.tarjeta-cita[data-cita="${idCita}"] [data-accion="cobrar"]`);

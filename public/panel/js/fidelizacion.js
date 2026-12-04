@@ -1,8 +1,8 @@
 // Fidelización: a quién le toca volver (ciclo de retorno del servicio), cumpleaños e inactivas para recuperar.
-import { api, html, crudo, pintar, $, $$, fechaLarga, celularBonito, ICONOS, SITIO } from '/app-citas/js/util.js?v=60d4b06f7d';
-import { S, esDuena } from './estado.js?v=60d4b06f7d';
-import { enviar, textoPlantilla } from './mensajes.js?v=60d4b06f7d';
-import { enlaceRepetir } from './inicio.js?v=60d4b06f7d';
+import { api, html, crudo, pintar, $, $$, fechaLarga, celularBonito, ICONOS, SITIO } from '/app-citas/js/util.js?v=6a26181f23';
+import { S, esDuena } from './estado.js?v=6a26181f23';
+import { enviar, textoPlantilla } from './mensajes.js?v=6a26181f23';
+import { enlaceRepetir } from './inicio.js?v=6a26181f23';
 
 let pestana = 'contactar';
 

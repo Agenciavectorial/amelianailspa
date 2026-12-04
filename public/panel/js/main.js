@@ -1,10 +1,10 @@
 // Arranque del panel: sesión, navegación (dock en celular, barra lateral en computador) y rutas por hash.
-import { api, html, crudo, pintar, $, $$, toast, inicial, ICONOS, cerrarHoja, botonTema, aplicarTema, temaGuardado } from '/app-citas/js/util.js?v=60d4b06f7d';
+import { api, html, crudo, pintar, $, $$, toast, inicial, ICONOS, cerrarHoja, botonTema, aplicarTema, temaGuardado } from '/app-citas/js/util.js?v=6a26181f23';
 
 // Tema elegido en este dispositivo (botón junto al logo)
 aplicarTema(temaGuardado());
-import { S, recargar, esDuena, puede, moduloActivo } from './estado.js?v=60d4b06f7d';
-import { pantallaIngreso } from './login.js?v=60d4b06f7d';
+import { S, recargar, esDuena, puede, moduloActivo } from './estado.js?v=6a26181f23';
+import { pantallaIngreso } from './login.js?v=6a26181f23';
 
 const raiz = $('#raiz');
 
@@ -54,12 +54,12 @@ function secciones() {
 }
 
 const MODULOS = {
-  inicio: () => import('./inicio.js?v=60d4b06f7d'), agenda: () => import('./agenda.js?v=60d4b06f7d'), clientas: () => import('./clientas.js?v=60d4b06f7d'),
-  servicios: () => import('./servicios.js?v=60d4b06f7d'), equipo: () => import('./equipo.js?v=60d4b06f7d'), spa: () => import('./ajustes.js?v=60d4b06f7d'),
-  ajustes: () => import('./ajustes.js?v=60d4b06f7d'), importar: () => import('./importar.js?v=60d4b06f7d'), cuenta: () => import('./ajustes.js?v=60d4b06f7d'),
-  fidelizacion: () => import('./fidelizacion.js?v=60d4b06f7d'), analitica: () => import('./analitica.js?v=60d4b06f7d'), notas: () => import('./notas.js?v=60d4b06f7d'),
-  promociones: () => import('./promociones.js?v=60d4b06f7d'), mensajes: () => import('./plantillas.js?v=60d4b06f7d'),
-  horarios: () => import('./horarios.js?v=60d4b06f7d'), cuentas: () => import('./cuentas.js?v=60d4b06f7d'), seguridad: () => import('./seguridad.js?v=60d4b06f7d'),
+  inicio: () => import('./inicio.js?v=6a26181f23'), agenda: () => import('./agenda.js?v=6a26181f23'), clientas: () => import('./clientas.js?v=6a26181f23'),
+  servicios: () => import('./servicios.js?v=6a26181f23'), equipo: () => import('./equipo.js?v=6a26181f23'), spa: () => import('./ajustes.js?v=6a26181f23'),
+  ajustes: () => import('./ajustes.js?v=6a26181f23'), importar: () => import('./importar.js?v=6a26181f23'), cuenta: () => import('./ajustes.js?v=6a26181f23'),
+  fidelizacion: () => import('./fidelizacion.js?v=6a26181f23'), analitica: () => import('./analitica.js?v=6a26181f23'), notas: () => import('./notas.js?v=6a26181f23'),
+  promociones: () => import('./promociones.js?v=6a26181f23'), mensajes: () => import('./plantillas.js?v=6a26181f23'),
+  horarios: () => import('./horarios.js?v=6a26181f23'), cuentas: () => import('./cuentas.js?v=6a26181f23'), seguridad: () => import('./seguridad.js?v=6a26181f23'),
   mas: null,
 };
 
@@ -94,6 +94,16 @@ function pantallaMas(v) {
       <a class="fila-mas tarjeta" href="/reservar/" target="_blank" rel="noopener">${crudo(ICONOS.calendario)}<span>Ver página de reservas</span><span class="flecha-mas">↗</span></a>
     </div>`);
 }
+
+// Campos en pesos: se puede escribir "60.000", "60,000" o "$ 60 000" y siempre queda 60000 (sin puntos ni comas).
+// Antes eran campos numéricos y el punto de miles se tomaba como decimal: "60.000" se guardaba como 60.
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (!el.matches?.('input[data-pesos]')) return;
+  const negativo = el.hasAttribute('data-negativo') && el.value.trim().startsWith('-');
+  const limpio = (negativo ? '-' : '') + el.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  if (limpio !== el.value) el.value = limpio;
+}, true);
 
 let rutaActual = null;
 async function navegar(opciones) {
@@ -141,12 +151,12 @@ async function entrar() {
   }
   shell();
   $('#fab')?.addEventListener('click', async () => {
-    const { nuevaCita } = await import('./citas.js?v=60d4b06f7d');
+    const { nuevaCita } = await import('./citas.js?v=6a26181f23');
     const m = /^#\/agenda\/(\d{4}-\d{2}-\d{2})/.exec(location.hash);
     nuevaCita({ fecha: m ? m[1] : S.hoy, colaboradoraId: esDuena() ? undefined : S.yo.id }, () => navegar());
   });
   vigilarNovedades();
-  setTimeout(() => import('./tour.js?v=60d4b06f7d').then((t) => t.tourSiEsPrimeraVez()), 700);
+  setTimeout(() => import('./tour.js?v=6a26181f23').then((t) => t.tourSiEsPrimeraVez()), 700);
   window.removeEventListener('hashchange', navegar);
   window.addEventListener('hashchange', navegar);
   navegar();

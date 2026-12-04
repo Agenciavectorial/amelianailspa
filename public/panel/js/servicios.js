@@ -1,7 +1,7 @@
 // Servicios (solo Erika): catálogo con foto, precio, duración, quién lo hace y visibilidad.
-import { api, html, crudo, pintar, $, $$, toast, ocupado, confirmar, abrirHoja, cerrarHoja, duracion, dinero, ICONOS, foto, SITIO } from '/app-citas/js/util.js?v=60d4b06f7d';
-import { S, recargar, categorias, conAgenda } from './estado.js?v=60d4b06f7d';
-import { editorGaleria, elegirMedio, agregarAGaleria, campoFoto, conectarCampoFoto } from './galeria.js?v=60d4b06f7d';
+import { api, html, crudo, pintar, $, $$, toast, ocupado, confirmar, abrirHoja, cerrarHoja, duracion, dinero, ICONOS, foto, SITIO } from '/app-citas/js/util.js?v=6a26181f23';
+import { S, recargar, categorias, conAgenda } from './estado.js?v=6a26181f23';
+import { editorGaleria, elegirMedio, agregarAGaleria, campoFoto, conectarCampoFoto } from './galeria.js?v=6a26181f23';
 
 /** Enlace directo que abre la reserva con ese servicio o combo ya elegido. */
 export const enlaceServicio = (sv) => `${SITIO}/reservar/?servicio=${encodeURIComponent(sv.slug)}`;
@@ -79,11 +79,11 @@ function editar(s, v, pestana = 'datos') {
         <label class="campo"><span>Duración (min)</span><input name="duracion" type="number" min="5" max="720" step="5" required value="${s.duracion}"></label>
       </div>
       <div class="dos-col">
-        <label class="campo"><span>Precio (COP)</span><input name="precio" type="number" inputmode="numeric" min="0" step="1" value="${s.precio ?? ''}" placeholder="Vacío = a consultar"></label>
-        <label class="campo"><span>${esCombo ? 'Precio por separado (tachado)' : 'Precio antes (tachado, opcional)'}</span><input name="precio_antes" type="number" inputmode="numeric" min="0" step="1" value="${s.precio_antes ?? ''}"></label>
+        <label class="campo"><span>Precio (COP)</span><input name="precio" type="text" data-pesos autocomplete="off" inputmode="numeric" value="${s.precio ?? ''}" placeholder="Vacío = a consultar"></label>
+        <label class="campo"><span>${esCombo ? 'Precio por separado (tachado)' : 'Precio antes (tachado, opcional)'}</span><input name="precio_antes" type="text" data-pesos autocomplete="off" inputmode="numeric" value="${s.precio_antes ?? ''}"></label>
       </div>
       <div class="dos-col">
-        <label class="campo"><span>Costo de materiales (COP)</span><input name="costo" type="number" inputmode="numeric" min="0" step="1" value="${s.costo || ''}" placeholder="0">
+        <label class="campo"><span>Costo de materiales (COP)</span><input name="costo" type="text" data-pesos autocomplete="off" inputmode="numeric" value="${s.costo || ''}" placeholder="0">
           <span class="ayuda">Para saber cuánto deja de verdad (Cuentas → utilidad).</span></label>
         <div class="alinear-campo"><label class="interruptor"><input type="checkbox" name="precio_desde" ${s.precio_desde ? crudo('checked') : ''}> Mostrar "desde"</label>
           <label class="interruptor"><input type="checkbox" name="destacado" ${s.destacado ? crudo('checked') : ''}> Destacar en la reserva</label></div>

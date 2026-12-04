@@ -1,7 +1,7 @@
 // Mensajes (Erika): edita los textos que se envían a las clientas.
-import { api, html, pintar, $$, toast, ocupado } from '/app-citas/js/util.js?v=60d4b06f7d';
-import { S, recargar } from './estado.js?v=60d4b06f7d';
-import { VARIABLES, rellenar } from './mensajes.js?v=60d4b06f7d';
+import { api, html, pintar, $$, toast, ocupado } from '/app-citas/js/util.js?v=6a26181f23';
+import { S, recargar } from './estado.js?v=6a26181f23';
+import { VARIABLES, rellenar } from './mensajes.js?v=6a26181f23';
 
 const EJEMPLO = { nombre: 'Laura', servicio: 'Semipermanente', fecha: 'viernes 5 de diciembre', hora: '10:30 a. m.', colaboradora: 'Karla', codigo: 'AM-7K3PQX', enlace: 'https://amelianailspa.com/reservar/cita/#…', resena: '', spa: 'Amelia Nail Spa', direccion: '' };
 

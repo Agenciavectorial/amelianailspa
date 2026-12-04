@@ -223,7 +223,7 @@ export function rutasNegocio(r) {
       `WITH ultima AS (
          SELECT c.clienta_id, c.id AS cita_id, c.fecha, c.colaboradora_id,
                 ROW_NUMBER() OVER (PARTITION BY c.clienta_id ORDER BY c.fecha DESC, c.inicio DESC) AS rn
-           FROM citas c WHERE c.estado = 'asistio')
+           FROM citas c WHERE c.estado = 'asistio' AND c.fecha <= ?)
        SELECT u.clienta_id, cl.nombre, cl.celular, cl.cumpleanos, u.fecha AS ultima, u.cita_id, u.colaboradora_id,
               co.nombre AS colaboradora, co.slug AS colab_slug,
               (SELECT MIN(s.ciclo_dias) FROM cita_servicios cs JOIN servicios s ON s.id = cs.servicio_id WHERE cs.cita_id = u.cita_id) AS ciclo,
@@ -235,7 +235,7 @@ export function rutasNegocio(r) {
         WHERE u.rn = 1 ${filtro}
           AND NOT EXISTS (SELECT 1 FROM citas f WHERE f.clienta_id = u.clienta_id AND f.estado = 'confirmada' AND f.fecha >= ?)
         LIMIT 1000`
-    ).bind(...(sesion.esPropietaria ? [] : [sesion.id]), hoy).all();
+    ).bind(hoy, ...(sesion.esPropietaria ? [] : [sesion.id]), hoy).all();
     const a_contactar = [], inactivas = [];
     for (const c of results) {
       const dias = difDias(c.ultima, hoy);
@@ -251,8 +251,13 @@ export function rutasNegocio(r) {
       `SELECT id AS clienta_id, nombre, celular, cumpleanos FROM clientas WHERE cumpleanos <> '' ${sesion.esPropietaria ? '' : 'AND EXISTS (SELECT 1 FROM citas x WHERE x.clienta_id = clientas.id AND x.colaboradora_id = ?)'}`
     ).bind(...(sesion.esPropietaria ? [] : [sesion.id])).all();
     const cumpleanos = cumple.filter((c) => proximos.has(c.cumpleanos)).sort((x, y) => x.cumpleanos.localeCompare(y.cumpleanos));
-    const recurrentes = results.filter((c) => c.visitas >= 2).length;
-    return { a_contactar: a_contactar.slice(0, 100), inactivas: inactivas.slice(0, 100), cumpleanos, recurrentes, con_visitas: results.length, dias_inactiva: diasInactiva };
+    // Recurrentes y clientas con visitas se cuentan sobre TODAS (antes se excluían las que ya tienen su próxima cita
+    // agendada, que justamente son las más fieles).
+    const cuenta = await db.prepare(
+      `SELECT COUNT(*) AS con_visitas, COALESCE(SUM(n >= 2), 0) AS recurrentes FROM (SELECT clienta_id, COUNT(*) AS n FROM citas
+        WHERE estado = 'asistio' AND fecha <= ? ${sesion.esPropietaria ? '' : 'AND colaboradora_id = ?'} GROUP BY clienta_id)`
+    ).bind(hoy, ...(sesion.esPropietaria ? [] : [sesion.id])).first();
+    return { a_contactar: a_contactar.slice(0, 100), inactivas: inactivas.slice(0, 100), cumpleanos, recurrentes: cuenta.recurrentes, con_visitas: cuenta.con_visitas, dias_inactiva: diasInactiva };
   });
 
   // ---------- promociones ----------
