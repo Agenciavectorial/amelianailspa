@@ -1,7 +1,7 @@
 // Mensajes a clientas con las plantillas que edita Erika. Hoy se envían por WhatsApp prellenado
 // (un toque, sin cupos). Punto de integración para envío automático: ver docs/plataforma/PENDIENTES.md.
-import { api, html, crudo, hora, fechaLarga, ICONOS, toast, SITIO } from '/app-citas/js/util.js?v=e75eccaba9';
-import { S } from './estado.js?v=e75eccaba9';
+import { api, html, crudo, hora, fechaLarga, ICONOS, toast, SITIO } from '/app-citas/js/util.js?v=60d4b06f7d';
+import { S } from './estado.js?v=60d4b06f7d';
 
 export const VARIABLES = ['nombre', 'servicio', 'fecha', 'hora', 'colaboradora', 'codigo', 'enlace', 'resena', 'spa', 'direccion'];
 

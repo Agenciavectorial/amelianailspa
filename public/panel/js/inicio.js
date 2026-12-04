@@ -1,10 +1,10 @@
 // Inicio: resumen del negocio, citas por gestionar (¿asistió?), próxima cita, hoy/mañana y clientas a contactar.
-import { botonTema } from '/app-citas/js/util.js?v=e75eccaba9';
-import { api, html, crudo, pintar, $, toast, hora, dinero, fechaLarga, fechaCorta, sumarDias, inicial, ICONOS, SITIO } from '/app-citas/js/util.js?v=e75eccaba9';
-import { tarjetaDescarga, activarDescarga, tarjetaAvisos } from './descargar.js?v=e75eccaba9';
-import { S, esDuena, puede, colab, aplicarEstilos, moduloActivo } from './estado.js?v=e75eccaba9';
-import { verCita, nuevaCita, nuevoBloqueo, pastillaEstado, cobrar } from './citas.js?v=e75eccaba9';
-import { enviar, textoPlantilla } from './mensajes.js?v=e75eccaba9';
+import { botonTema } from '/app-citas/js/util.js?v=60d4b06f7d';
+import { api, html, crudo, pintar, $, toast, hora, dinero, fechaLarga, fechaCorta, sumarDias, inicial, ICONOS, SITIO } from '/app-citas/js/util.js?v=60d4b06f7d';
+import { tarjetaDescarga, activarDescarga, tarjetaAvisos } from './descargar.js?v=60d4b06f7d';
+import { S, esDuena, puede, colab, aplicarEstilos, moduloActivo } from './estado.js?v=60d4b06f7d';
+import { verCita, nuevaCita, nuevoBloqueo, pastillaEstado, cobrar } from './citas.js?v=60d4b06f7d';
+import { enviar, textoPlantilla } from './mensajes.js?v=60d4b06f7d';
 
 function saludo() {
   const h = new Date(Date.now() - 5 * 3600000).getUTCHours();
@@ -39,7 +39,7 @@ export async function vista(v) {
   tarjetaAvisos($('#tarjetaAvisos', v));
   $('#irNueva')?.addEventListener('click', () => nuevaCita({}, recargar));
   $('#irBloq')?.addEventListener('click', () => nuevoBloqueo({}, recargar));
-  $('#irVenta')?.addEventListener('click', async () => (await import('./cuentas.js?v=e75eccaba9')).nuevaVenta(recargar));
+  $('#irVenta')?.addEventListener('click', async () => (await import('./cuentas.js?v=60d4b06f7d')).nuevaVenta(recargar));
 
   const manana = sumarDias(S.hoy, 1);
   const filtro = puede('ver_agenda_equipo') ? '' : `&colaboradora=${S.yo.id}`;

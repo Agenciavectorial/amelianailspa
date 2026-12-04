@@ -2,8 +2,8 @@
 // - Erika: ingresos por día/semana/mes, por servicio y por chica, ticket promedio, servicio más rentable, gastos con
 //   categorías y alerta de gastos hormiga, comisiones, metas de ahorro/inversión y deudas con cuotas.
 // - Cada chica: SOLO lo suyo (servicios de hoy, de la semana y del mes, y cuánto gana).
-import { api, html, crudo, pintar, $, $$, toast, ocupado, confirmar, abrirHoja, cerrarHoja, dinero, fechaCorta, sumarDias, ICONOS } from '/app-citas/js/util.js?v=e75eccaba9';
-import { S, esDuena, puede, recargar } from './estado.js?v=e75eccaba9';
+import { api, html, crudo, pintar, $, $$, toast, ocupado, confirmar, abrirHoja, cerrarHoja, dinero, fechaCorta, sumarDias, ICONOS } from '/app-citas/js/util.js?v=60d4b06f7d';
+import { S, esDuena, puede, recargar } from './estado.js?v=60d4b06f7d';
 
 export const METODOS = { efectivo: 'Efectivo', nequi: 'Nequi', daviplata: 'Daviplata', tarjeta: 'Tarjeta', transferencia: 'Transferencia', otro: 'Otro' };
 const PESTANAS = [['resumen', 'Resumen'], ['equipo', 'Equipo'], ['movimientos', 'Ventas'], ['gastos', 'Gastos'], ['comisiones', 'Comisiones'], ['metas', 'Metas'], ['deudas', 'Deudas']];
@@ -311,7 +311,7 @@ function nuevoAjuste(c, listo) {
       <p class="muted small" id="ayudaAjuste">Suma a lo que se le paga (meta cumplida, domingo, ayuda extra…).</p>
       <label class="campo"><span>Concepto</span><input name="concepto" maxlength="120" required placeholder="Ej. Meta del mes, material dañado, vale del martes…"></label>
       <div class="dos-col">
-        <label class="campo"><span>Valor (COP)</span><input name="monto" type="number" inputmode="numeric" min="1" step="100" required></label>
+        <label class="campo"><span>Valor (COP)</span><input name="monto" type="number" inputmode="numeric" min="1" step="1" required></label>
         <label class="campo"><span>Fecha</span><input name="fecha" type="date" value="${S.hoy}"></label>
       </div>
       <p class="aviso error" id="errAjuste" hidden></p>
@@ -347,7 +347,7 @@ function registrarPago(c, desde, hasta, listo) {
         <label class="campo"><span>Hasta</span><input name="hasta" type="date" value="${hasta > S.hoy ? S.hoy : hasta}" required></label>
       </div>
       <div class="dos-col">
-        <label class="campo"><span>Valor pagado (COP)</span><input name="monto" type="number" inputmode="numeric" min="1" step="100" required value="${sugerido || ''}"></label>
+        <label class="campo"><span>Valor pagado (COP)</span><input name="monto" type="number" inputmode="numeric" min="1" step="1" required value="${sugerido || ''}"></label>
         <label class="campo"><span>Cómo se le pagó</span><select name="metodo">${opcionesMetodo()}</select></label>
       </div>
       <label class="campo"><span>Nota (opcional)</span><input name="nota" maxlength="200" placeholder="Ej. Pago de la semana"></label>
@@ -375,12 +375,12 @@ function editarMovimiento(m, listo) {
         <label class="campo"><span>¿Quién la atendió?</span><select name="colaboradora_id"><option value="">Nadie (venta del spa)</option>${S.colaboradoras.map((c) => html`<option value="${c.id}" ${c.id === m.colaboradora_id ? crudo('selected') : ''}>${c.nombre}</option>`)}</select></label>`
     : html`<p class="muted small">${m.concepto}${m.colaboradora ? ` · ${m.colaboradora}` : ''}</p>`}
       <div class="dos-col">
-        <label class="campo"><span>Valor cobrado (COP)</span><input name="monto" type="number" inputmode="numeric" min="0" step="100" required value="${m.monto}"></label>
-        <label class="campo"><span>Propina</span><input name="propina" type="number" inputmode="numeric" min="0" step="100" value="${m.propina || 0}"></label>
+        <label class="campo"><span>Valor cobrado (COP)</span><input name="monto" type="number" inputmode="numeric" min="0" step="1" required value="${m.monto}"></label>
+        <label class="campo"><span>Propina</span><input name="propina" type="number" inputmode="numeric" min="0" step="1" value="${m.propina || 0}"></label>
       </div>
       <div class="dos-col">
         <label class="campo"><span>Cómo pagó</span><select name="metodo">${opcionesMetodo(m.metodo)}</select></label>
-        <label class="campo"><span>Comisión de la chica</span><input name="comision" type="number" inputmode="numeric" min="0" step="100" value="${m.manual ? m.comision : ''}" placeholder="Automática: ${dinero(m.comision)}"></label>
+        <label class="campo"><span>Comisión de la chica</span><input name="comision" type="number" inputmode="numeric" min="0" step="1" value="${m.manual ? m.comision : ''}" placeholder="Automática: ${dinero(m.comision)}"></label>
       </div>
       <p class="muted small">Deja la comisión vacía para calcularla sola con los porcentajes. Si escribes un valor, queda fijo aunque cambien los %.</p>
       <label class="campo"><span>Nota (opcional)</span><input name="nota" maxlength="200" value="${m.nota || ''}"></label>
@@ -504,7 +504,7 @@ function editarGasto(g, categorias, listo) {
     <form id="formGasto">
       <label class="campo"><span>¿En qué se gastó?</span><input name="concepto" required maxlength="120" value="${g.concepto}" placeholder="Ej. Esmaltes, arriendo, tinto…"></label>
       <div class="dos-col">
-        <label class="campo"><span>Valor (COP)</span><input name="monto" type="number" inputmode="numeric" min="1" step="100" required value="${g.monto}"></label>
+        <label class="campo"><span>Valor (COP)</span><input name="monto" type="number" inputmode="numeric" min="1" step="1" required value="${g.monto}"></label>
         <label class="campo"><span>Fecha</span><input name="fecha" type="date" required value="${g.fecha}" max="${S.hoy}"></label>
       </div>
       <div class="dos-col">
@@ -643,7 +643,7 @@ function editarMeta(m, listo) {
       <label class="campo"><span>Nombre</span><input name="nombre" required maxlength="80" value="${m.nombre}" placeholder="Ej. Máquina de pedicure"></label>
       <div class="dos-col">
         <label class="campo"><span>Tipo</span><select name="tipo"><option value="ahorro">Ahorro</option><option value="inversion" ${m.tipo === 'inversion' ? crudo('selected') : ''}>Inversión</option></select></label>
-        <label class="campo"><span>Meta (COP)</span><input name="objetivo" type="number" inputmode="numeric" min="1" step="1000" required value="${m.objetivo}"></label>
+        <label class="campo"><span>Meta (COP)</span><input name="objetivo" type="number" inputmode="numeric" min="1" step="1" required value="${m.objetivo}"></label>
       </div>
       <label class="campo"><span>¿Para cuándo? (opcional)</span><input name="fecha_meta" type="date" value="${m.fecha_meta}"></label>
       ${nueva ? '' : html`<label class="check"><input type="checkbox" name="cerrada" ${m.cerrada ? crudo('checked') : ''}><span>Meta cerrada</span></label>`}
@@ -669,7 +669,7 @@ function movimientoSimple({ titulo, ruta, permitirNegativo = false, ayuda = '', 
     <div class="cabeza-hoja"><h2>${titulo}</h2><button class="icono-btn" data-cerrar aria-label="Cerrar">${crudo(ICONOS.cerrar)}</button></div>
     <form id="formMov">
       <div class="dos-col">
-        <label class="campo"><span>Valor (COP)</span><input name="monto" type="number" inputmode="numeric" ${permitirNegativo ? '' : crudo('min="1"')} step="100" required value="${sugerido}" autofocus></label>
+        <label class="campo"><span>Valor (COP)</span><input name="monto" type="number" inputmode="numeric" ${permitirNegativo ? '' : crudo('min="1"')} step="1" required value="${sugerido}" autofocus></label>
         <label class="campo"><span>Fecha</span><input name="fecha" type="date" value="${S.hoy}"></label>
       </div>
       <label class="campo"><span>Nota (opcional)</span><input name="nota" maxlength="200"></label>
@@ -724,7 +724,7 @@ function editarDeuda(d, listo) {
       <label class="campo"><span>¿Qué es?</span><input name="nombre" required maxlength="80" value="${d.nombre}" placeholder="Ej. Préstamo de la silla"></label>
       <label class="campo"><span>Persona o entidad (opcional)</span><input name="persona" maxlength="80" value="${d.persona}"></label>
       <div class="dos-col">
-        <label class="campo"><span>Valor total (COP)</span><input name="total" type="number" inputmode="numeric" min="1" step="1000" required value="${d.total}"></label>
+        <label class="campo"><span>Valor total (COP)</span><input name="total" type="number" inputmode="numeric" min="1" step="1" required value="${d.total}"></label>
         <label class="campo"><span>Número de cuotas</span><input name="cuotas" type="number" inputmode="numeric" min="1" max="360" required value="${d.cuotas}"></label>
       </div>
       <div class="dos-col">
@@ -759,8 +759,8 @@ export function nuevaVenta(listo) {
       <label class="campo"><span>Servicio o producto</span><select name="servicio_id"><option value="">Otro (escribir abajo)</option>${servs.map((s) => html`<option value="${s.id}" data-precio="${s.precio ?? ''}">${s.nombre}${s.precio != null ? ` · ${dinero(s.precio)}` : ''}</option>`)}</select></label>
       <label class="campo"><span>Concepto</span><input name="concepto" maxlength="120" placeholder="Ej. Retoque, esmalte para llevar…"></label>
       <div class="dos-col">
-        <label class="campo"><span>Valor cobrado (COP)</span><input name="monto" type="number" inputmode="numeric" min="0" step="100" required></label>
-        <label class="campo"><span>Propina</span><input name="propina" type="number" inputmode="numeric" min="0" step="100" value="0"></label>
+        <label class="campo"><span>Valor cobrado (COP)</span><input name="monto" type="number" inputmode="numeric" min="0" step="1" required></label>
+        <label class="campo"><span>Propina</span><input name="propina" type="number" inputmode="numeric" min="0" step="1" value="0"></label>
       </div>
       <div class="dos-col">
         <label class="campo"><span>Cómo pagó</span><select name="metodo">${opcionesMetodo()}</select></label>

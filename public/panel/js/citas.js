@@ -2,9 +2,9 @@
 import {
   api, html, crudo, pintar, $, $$, toast, ocupado, confirmar, abrirHoja, cerrarHoja, hora, hhmm, aMin, duracion, dinero,
   fechaLarga, celularBonito, inicial, ICONOS, sumarDias,
-} from '/app-citas/js/util.js?v=e75eccaba9';
-import { S, esDuena, puede, colab, conAgenda, categorias, aplicarEstilos } from './estado.js?v=e75eccaba9';
-import { botonesCita, datosCita, textoPlantilla, enviar } from './mensajes.js?v=e75eccaba9';
+} from '/app-citas/js/util.js?v=60d4b06f7d';
+import { S, esDuena, puede, colab, conAgenda, categorias, aplicarEstilos } from './estado.js?v=60d4b06f7d';
+import { botonesCita, datosCita, textoPlantilla, enviar } from './mensajes.js?v=60d4b06f7d';
 
 export const METODOS = [['efectivo', 'Efectivo'], ['nequi', 'Nequi'], ['daviplata', 'Daviplata'], ['tarjeta', 'Tarjeta'], ['transferencia', 'Transferencia'], ['otro', 'Otro']];
 
@@ -123,7 +123,7 @@ export function editarServicios(c, pagado = 0, alCambiar) {
     <details class="espacio-arriba"><summary><strong>Agregar otro adicional</strong> <span class="muted small">(algo que no está en el catálogo)</span></summary>
       <form class="adicional-form espacio-arriba" id="formAdicional">
         <label class="campo"><span>Qué se agregó</span><input name="nombre" maxlength="80" placeholder="Ej. Diseño en 2 uñas" required></label>
-        <label class="campo"><span>Valor</span><input name="precio" type="number" inputmode="numeric" min="0" step="1000" required></label>
+        <label class="campo"><span>Valor</span><input name="precio" type="number" inputmode="numeric" min="0" step="1" required></label>
         <label class="campo"><span>Minutos</span><input name="duracion" type="number" inputmode="numeric" min="0" step="5" value="0"></label>
         <button class="btn sec">Agregar</button>
       </form>
@@ -135,7 +135,7 @@ export function editarServicios(c, pagado = 0, alCambiar) {
   function pintarLineas() {
     pintar(caja, html`${lineas.map((l, i) => html`<div class="linea-cita">
       <span><strong>${l.nombre}</strong><small>${l.duracion ? duracion(l.duracion) : 'sin tiempo extra'}${l.servicio_id ? '' : ' · adicional'}</small></span>
-      ${esDuena() ? html`<input class="input" type="number" inputmode="numeric" min="0" step="1000" data-precio="${i}" value="${l.precio ?? ''}" placeholder="Precio" aria-label="Precio de ${l.nombre}">`
+      ${esDuena() ? html`<input class="input" type="number" inputmode="numeric" min="0" step="1" data-precio="${i}" value="${l.precio ?? ''}" placeholder="Precio" aria-label="Precio de ${l.nombre}">`
     : html`<span class="lc-precio">${dinero(l.precio)}</span>`}
       <button type="button" class="icono-btn chico" data-quitar="${i}" aria-label="Quitar ${l.nombre}" ${lineas.length < 2 ? crudo('disabled') : ''}>${crudo(ICONOS.cerrar)}</button>
     </div>`)}`);
@@ -245,12 +245,12 @@ export function cobrar(c, pagado = 0, alCambiar) {
   const h = abrirHoja(html`
     <div class="cabeza-hoja"><div><p class="muted small">${c.clienta_nombre} · ${fechaLarga(c.fecha)}</p><h2>Cobrar</h2></div><button class="icono-btn" data-cerrar aria-label="Cerrar">${crudo(ICONOS.cerrar)}</button></div>
     <form id="formCobro">
-      <label class="campo"><span>Valor cobrado (COP)</span><input name="monto" type="number" inputmode="numeric" min="0" step="1000" required value="${sugerido}" autofocus></label>
+      <label class="campo"><span>Valor cobrado (COP)</span><input name="monto" type="number" inputmode="numeric" min="0" step="1" required value="${sugerido}" autofocus></label>
       <div class="campo"><span>Método de pago</span><div class="chips-serv metodos">
         ${METODOS.map(([k, t]) => html`<button type="button" class="chip" data-metodo="${k}" aria-pressed="${k === metodo}">${t}</button>`)}
       </div></div>
       <div class="dos-col">
-        <label class="campo"><span>Propina (opcional)</span><input name="propina" type="number" inputmode="numeric" min="0" step="1000" value=""></label>
+        <label class="campo"><span>Propina (opcional)</span><input name="propina" type="number" inputmode="numeric" min="0" step="1" value=""></label>
         <label class="campo"><span>Nota (opcional)</span><input name="nota" maxlength="200" placeholder="Abono, descuento…"></label>
       </div>
       <p class="aviso error" id="errCobro" hidden></p>
